@@ -60,12 +60,45 @@ const MIGRATION_005 = `
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS repeat TEXT NOT NULL DEFAULT 'none' CHECK (repeat IN ('none', 'daily', 'weekly', 'monthly'));
 `;
 
+/**
+ * The same SQL as migrations/006_add_display_name.sql. A display name is
+ * shown next to the avatar in the header; it is optional and defaults to
+ * null (the frontend falls back to the email prefix).
+ */
+const MIGRATION_006 = `
+ALTER TABLE users ADD COLUMN IF NOT EXISTS display_name TEXT;
+`;
+
+/**
+ * The same SQL as migrations/007_add_completed_at.sql. Records when a task
+ * was finished, so the productivity chart and the Completed view can group
+ * by completion day. Set when a task becomes done, cleared when it leaves
+ * done. Already-done tasks are backfilled from updated_at.
+ */
+const MIGRATION_007 = `
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS completed_at TIMESTAMPTZ;
+UPDATE tasks SET completed_at = updated_at WHERE status = 'done' AND completed_at IS NULL;
+`;
+
+/**
+ * The same SQL as migrations/008_add_deleted_at.sql. Soft delete: deleting
+ * a task stamps deleted_at instead of removing the row, so the Trash view
+ * can list it and Restore can bring it back. List queries ignore trashed
+ * rows; only "Delete forever" removes a row for good.
+ */
+const MIGRATION_008 = `
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
+`;
+
 export const MIGRATIONS: { name: string; sql: string }[] = [
   { name: "001_create_tasks", sql: MIGRATION_001 },
   { name: "002_add_users", sql: MIGRATION_002 },
   { name: "003_add_due_date", sql: MIGRATION_003 },
   { name: "004_add_parent_id", sql: MIGRATION_004 },
   { name: "005_add_repeat", sql: MIGRATION_005 },
+  { name: "006_add_display_name", sql: MIGRATION_006 },
+  { name: "007_add_completed_at", sql: MIGRATION_007 },
+  { name: "008_add_deleted_at", sql: MIGRATION_008 },
 ];
 
 /** Runs every migration in order. Safe to run twice: each one is idempotent. */
