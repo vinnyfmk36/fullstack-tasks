@@ -112,8 +112,7 @@ export function AuthForm({ onAuth, onDemo }: AuthFormProps) {
           Try the demo — no account needed
         </button>
         <p className="auth-note auth-demo-note">
-          Opens a shared demo account with example tasks. Anything you change there is visible to
-          everyone, so don&apos;t put anything private in it.
+          Shared demo account — anything you change is visible to everyone.
         </p>
       </div>
     </section>
