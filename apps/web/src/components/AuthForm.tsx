@@ -3,9 +3,10 @@ import { login, register } from "../api";
 
 interface AuthFormProps {
   onAuth: (email: string, token: string) => void;
+  onDemo: () => void;
 }
 
-export function AuthForm({ onAuth }: AuthFormProps) {
+export function AuthForm({ onAuth, onDemo }: AuthFormProps) {
   const [mode, setMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -85,6 +86,16 @@ export function AuthForm({ onAuth }: AuthFormProps) {
           </>
         )}
       </p>
+      <div className="auth-demo">
+        <p className="auth-note">Just looking around?</p>
+        <button type="button" className="btn btn-secondary btn-block" onClick={onDemo} disabled={busy}>
+          Try the demo — no account needed
+        </button>
+        <p className="auth-note auth-demo-note">
+          Opens a shared demo account with example tasks. Anything you change there is visible to
+          everyone, so don&apos;t put anything private in it.
+        </p>
+      </div>
     </section>
   );
 }
