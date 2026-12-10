@@ -21,7 +21,7 @@ describe("pickNextTask", () => {
       task({ id: 2, priority: "high", createdAt: "2026-12-10T09:00:00.000Z" }),
     ]);
     expect(result?.task.id).toBe(2);
-    expect(result?.reason).toBe("High priority and the oldest unfinished task");
+    expect(result?.reason).toBe("Highest priority unfinished task");
   });
 
   it("the oldest task wins when priority is tied", () => {
@@ -30,6 +30,19 @@ describe("pickNextTask", () => {
       task({ id: 2, priority: "medium", createdAt: "2026-12-10T08:00:00.000Z" }),
     ]);
     expect(result?.task.id).toBe(2);
+    expect(result?.reason).toBe("Medium priority and the oldest unfinished task");
+  });
+
+  it("says priority alone decided it when the winner is alone at its priority", () => {
+    // This is the case the old reason logic got wrong: the winner was always
+    // the oldest of its priority group, so the "highest priority" branch
+    // could never run. A single high task among low ones must hit it.
+    const result = pickNextTask([
+      task({ id: 1, priority: "low", createdAt: "2026-12-10T08:00:00.000Z" }),
+      task({ id: 2, priority: "high", createdAt: "2026-12-10T09:00:00.000Z" }),
+    ]);
+    expect(result?.task.id).toBe(2);
+    expect(result?.reason).toBe("Highest priority unfinished task");
   });
 
   it("an in progress task beats a todo task at the same priority", () => {
@@ -47,7 +60,7 @@ describe("pickNextTask", () => {
       task({ id: 2, priority: "low", status: "todo", createdAt: "2026-12-10T09:00:00.000Z" }),
     ]);
     expect(result?.task.id).toBe(2);
-    expect(result?.reason).toBe("Low priority and the oldest unfinished task");
+    expect(result?.reason).toBe("Highest priority unfinished task");
   });
 
   it("returns null when every task is done", () => {

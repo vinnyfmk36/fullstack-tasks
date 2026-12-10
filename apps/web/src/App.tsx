@@ -1,21 +1,45 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { createTask, deleteTask, fetchTasks, updateTask } from "./api";
+import {
+  clearAuth,
+  createTask,
+  deleteTask,
+  fetchTasks,
+  readAuth,
+  saveAuth,
+  updateTask,
+  type SavedAuth,
+} from "./api";
+import { AuthForm } from "./components/AuthForm";
 import { NextTaskCard } from "./components/NextTaskCard";
 import { TaskForm } from "./components/TaskForm";
 import { TaskList } from "./components/TaskList";
 import { pickNextTask } from "./nextTask";
 import type { Task, TaskPriority, TaskStatus } from "./types";
 
+function isAuthError(err: unknown): boolean {
+  return err instanceof Error && err.message.startsWith("Please log in");
+}
+
 export function App() {
+  const [auth, setAuth] = useState<SavedAuth | null>(() => readAuth());
   const [tasks, setTasks] = useState<Task[]>([]);
   const [allTasks, setAllTasks] = useState<Task[]>([]);
   const [statusFilter, setStatusFilter] = useState<TaskStatus | "">("");
   const [priorityFilter, setPriorityFilter] = useState<TaskPriority | "">("");
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  // Wait for the user to stop typing before searching, so one keystroke
+  // does not fire two API calls (filtered list + unfiltered list).
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
   const load = useCallback(async () => {
+    if (!auth) return;
     setLoading(true);
     setError("");
     try {
@@ -23,24 +47,42 @@ export function App() {
         fetchTasks({
           status: statusFilter,
           priority: priorityFilter,
-          q: search.trim() || undefined,
+          q: debouncedSearch.trim() || undefined,
         }),
         fetchTasks(),
       ]);
       setTasks(data);
       setAllTasks(unfiltered);
     } catch (err) {
+      if (isAuthError(err)) {
+        clearAuth();
+        setAuth(null);
+        return;
+      }
       setError(err instanceof Error ? err.message : "Could not load tasks.");
     } finally {
       setLoading(false);
     }
-  }, [statusFilter, priorityFilter, search]);
+  }, [auth, statusFilter, priorityFilter, debouncedSearch]);
 
   const nextTask = useMemo(() => pickNextTask(allTasks), [allTasks]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  function handleAuth(email: string, token: string) {
+    saveAuth(token, email);
+    setAuth({ token, email });
+  }
+
+  function handleLogout() {
+    clearAuth();
+    setAuth(null);
+    setTasks([]);
+    setAllTasks([]);
+    setError("");
+  }
 
   async function handleCreate(input: { title: string; description: string; priority: TaskPriority }) {
     try {
@@ -114,76 +156,94 @@ export function App() {
           </span>
           <div>
             <h1>fullstack-tasks</h1>
-            <p>A small task manager. No login in v1 — tasks are shared with anyone who can reach the API.</p>
+            <p>
+              {auth
+                ? "Your tasks, private to your account."
+                : "A small task manager. Log in to see your tasks."}
+            </p>
           </div>
+          {auth ? (
+            <div className="app-header-actions">
+              <span className="app-header-email">{auth.email}</span>
+              <button type="button" className="btn btn-secondary" onClick={handleLogout}>
+                Log out
+              </button>
+            </div>
+          ) : null}
         </div>
       </header>
       <main className="app">
-        <section className="card">
-          <h2>Add a task</h2>
-          <TaskForm onCreate={handleCreate} />
-        </section>
+        {!auth ? (
+          <AuthForm onAuth={handleAuth} />
+        ) : (
+          <>
+            <section className="card">
+              <h2>Add a task</h2>
+              <TaskForm onCreate={handleCreate} />
+            </section>
 
-        {!loading && !error ? (
-          <NextTaskCard next={nextTask} onStart={handleStartNext} onMarkDone={handleMarkDoneNext} />
-        ) : null}
+            {!loading && !error ? (
+              <NextTaskCard next={nextTask} onStart={handleStartNext} onMarkDone={handleMarkDoneNext} />
+            ) : null}
 
-        <section className="card">
-          <h2>Tasks</h2>
-          <div className="filters">
-            <div className="field">
-              <label htmlFor="search">Search</label>
-              <input
-                id="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search tasks"
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="status-filter">Status</label>
-              <select
-                id="status-filter"
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value as TaskStatus | "")}
-              >
-                <option value="">All</option>
-                <option value="todo">To do</option>
-                <option value="in_progress">In progress</option>
-                <option value="done">Done</option>
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor="priority-filter">Priority</label>
-              <select
-                id="priority-filter"
-                value={priorityFilter}
-                onChange={(e) => setPriorityFilter(e.target.value as TaskPriority | "")}
-              >
-                <option value="">All</option>
-                <option value="low">Low</option>
-                <option value="medium">Medium</option>
-                <option value="high">High</option>
-              </select>
-            </div>
-          </div>
+            <section className="card">
+              <h2>Tasks</h2>
+              <div className="filters">
+                <div className="field">
+                  <label htmlFor="search">Search</label>
+                  <input
+                    id="search"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Search tasks"
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="status-filter">Status</label>
+                  <select
+                    id="status-filter"
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value as TaskStatus | "")}
+                  >
+                    <option value="">All</option>
+                    <option value="todo">To do</option>
+                    <option value="in_progress">In progress</option>
+                    <option value="done">Done</option>
+                  </select>
+                </div>
+                <div className="field">
+                  <label htmlFor="priority-filter">Priority</label>
+                  <select
+                    id="priority-filter"
+                    value={priorityFilter}
+                    onChange={(e) => setPriorityFilter(e.target.value as TaskPriority | "")}
+                  >
+                    <option value="">All</option>
+                    <option value="low">Low</option>
+                    <option value="medium">Medium</option>
+                    <option value="high">High</option>
+                  </select>
+                </div>
+              </div>
 
-          {error ? (
-            <p role="alert" className="error">
-              {error}
-            </p>
-          ) : null}
-          {loading ? (
-            <p>Loading tasks…</p>
-          ) : (
-            <TaskList
-              tasks={tasks}
-              onToggleDone={handleToggleDone}
-              onStatusChange={handleStatusChange}
-              onDelete={handleDelete}
-            />
-          )}
-        </section>
+              {error ? (
+                <p role="alert" className="error">
+                  {error}
+                </p>
+              ) : null}
+              {loading ? (
+                <p>Loading tasks…</p>
+              ) : (
+                <TaskList
+                  tasks={tasks}
+                  onToggleDone={handleToggleDone}
+                  onStatusChange={handleStatusChange}
+                  onDelete={handleDelete}
+                />
+              )}
+            </section>
+          </>
+        )}
       </main>
     </>
   );

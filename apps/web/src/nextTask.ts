@@ -40,14 +40,16 @@ export function pickNextTask(tasks: Task[]): NextTask | null {
 
   const winner = sorted[0];
   const samePriority = candidates.filter((task) => task.priority === winner.priority);
-  const oldestOfPriority = samePriority.reduce((oldest, task) =>
-    new Date(task.createdAt).getTime() < new Date(oldest.createdAt).getTime() ? task : oldest,
-  );
 
+  // Each branch says what actually decided it, and each one can happen:
+  // - in progress: finish what you started.
+  // - more than one unfinished task at the winner's priority: the winner is
+  //   the oldest of that group, so both priority and age decided it.
+  // - the winner is alone at its priority: priority alone decided it.
   let reason: string;
   if (winner.status === "in_progress") {
     reason = "Already in progress, finish it first";
-  } else if (winner.id === oldestOfPriority.id) {
+  } else if (samePriority.length > 1) {
     reason = `${PRIORITY_WORD[winner.priority]} priority and the oldest unfinished task`;
   } else {
     reason = "Highest priority unfinished task";
