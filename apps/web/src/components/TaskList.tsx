@@ -19,6 +19,7 @@ export function TaskList({ tasks, onToggleDone, onStatusChange, onDelete }: Task
           <label className="task-title">
             <input
               type="checkbox"
+              className={`task-checkbox checkbox-${task.priority}`}
               checked={task.status === "done"}
               onChange={() => onToggleDone(task)}
             />{" "}
