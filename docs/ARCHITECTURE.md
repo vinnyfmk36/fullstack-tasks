@@ -50,7 +50,7 @@ flowchart LR
 
 ## Live demo
 
-Not deployed yet. The deploy path is: API plus Postgres on Render, Railway or Fly, and the frontend on Vercel or Netlify, with `DATABASE_URL` and `JWT_SECRET` set on the host. The README's Live demo section holds the link once it is up. No accounts or deploys exist for this yet.
+Live: the frontend runs on Vercel and the API plus Postgres on Render, with `DATABASE_URL` and `JWT_SECRET` set on the host. The README's Live demo section holds the link. The Render free plan sleeps after inactivity, so the first request after a while can take up to a minute to wake up.
 
 ## Testing
 
