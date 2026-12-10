@@ -9,19 +9,19 @@ export function StatsBar({ stats }: StatsBarProps) {
   return (
     <section className="card stats-bar" aria-label="Task statistics">
       <div className="stats-numbers">
-        <div className="stat">
+        <div className="stat stat-total">
           <span className="stat-value">{stats.total}</span>
           <span className="stat-label">total</span>
         </div>
-        <div className="stat">
+        <div className="stat stat-done">
           <span className="stat-value">{stats.done}</span>
           <span className="stat-label">done</span>
         </div>
-        <div className="stat">
+        <div className="stat stat-open">
           <span className="stat-value">{stats.open}</span>
           <span className="stat-label">to do</span>
         </div>
-        <div className="stat">
+        <div className="stat stat-due-today">
           <span className="stat-value">{stats.dueToday}</span>
           <span className="stat-label">due today</span>
         </div>
