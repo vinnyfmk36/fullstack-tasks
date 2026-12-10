@@ -10,24 +10,22 @@ interface TaskListProps {
 
 export function TaskList({ tasks, onToggleDone, onStatusChange, onDelete }: TaskListProps) {
   if (tasks.length === 0) {
-    return <p>No tasks yet. Add your first task above.</p>;
+    return <p className="empty-state">No tasks yet. Add your first task above.</p>;
   }
   return (
-    <ul>
+    <ul className="task-list">
       {tasks.map((task) => (
-        <li key={task.id} style={{ marginBottom: "1rem" }}>
-          <label>
+        <li key={task.id} className="task-card">
+          <label className="task-title">
             <input
               type="checkbox"
               checked={task.status === "done"}
               onChange={() => onToggleDone(task)}
             />{" "}
-            <strong style={task.status === "done" ? { textDecoration: "line-through" } : undefined}>
-              {task.title}
-            </strong>
+            <strong className={task.status === "done" ? "done" : undefined}>{task.title}</strong>
           </label>
-          <div>
-            <span>{PRIORITY_LABELS[task.priority]} priority</span>{" "}
+          <div className="task-meta">
+            <span className={`pill pill-${task.priority}`}>{PRIORITY_LABELS[task.priority]} priority</span>
             <select
               aria-label={`Status for ${task.title}`}
               value={task.status}
@@ -38,12 +36,12 @@ export function TaskList({ tasks, onToggleDone, onStatusChange, onDelete }: Task
                   {STATUS_LABELS[status]}
                 </option>
               ))}
-            </select>{" "}
-            <button type="button" onClick={() => onDelete(task)}>
+            </select>
+            <button type="button" className="btn btn-danger" onClick={() => onDelete(task)}>
               Delete
             </button>
           </div>
-          {task.description ? <p>{task.description}</p> : null}
+          {task.description ? <p className="task-description">{task.description}</p> : null}
         </li>
       ))}
     </ul>

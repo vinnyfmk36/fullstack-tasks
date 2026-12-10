@@ -25,8 +25,8 @@ export function TaskForm({ onCreate }: TaskFormProps) {
   }
 
   return (
-    <form onSubmit={handleSubmit}>
-      <div>
+    <form onSubmit={handleSubmit} className="task-form">
+      <div className="field">
         <label htmlFor="new-title">Title</label>
         <input
           id="new-title"
@@ -35,7 +35,7 @@ export function TaskForm({ onCreate }: TaskFormProps) {
           placeholder="What needs doing?"
         />
       </div>
-      <div>
+      <div className="field">
         <label htmlFor="new-description">Description (optional)</label>
         <input
           id="new-description"
@@ -44,7 +44,7 @@ export function TaskForm({ onCreate }: TaskFormProps) {
           placeholder="A little more detail"
         />
       </div>
-      <div>
+      <div className="field">
         <label htmlFor="new-priority">Priority</label>
         <select
           id="new-priority"
@@ -56,8 +56,14 @@ export function TaskForm({ onCreate }: TaskFormProps) {
           <option value="high">High</option>
         </select>
       </div>
-      {error ? <p role="alert">{error}</p> : null}
-      <button type="submit">Add task</button>
+      {error ? (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      ) : null}
+      <button type="submit" className="btn btn-primary">
+        Add task
+      </button>
     </form>
   );
 }
