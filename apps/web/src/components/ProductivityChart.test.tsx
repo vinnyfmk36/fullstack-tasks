@@ -1,6 +1,6 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { ProductivityChart } from "./ProductivityChart";
+import { axisTop, ProductivityChart } from "./ProductivityChart";
 import type { ProductivityStats } from "../types";
 
 function stats(overrides: Partial<ProductivityStats> = {}): ProductivityStats {
@@ -21,7 +21,8 @@ describe("ProductivityChart", () => {
     expect(screen.getByText("Last 14 days")).toBeInTheDocument();
     expect(screen.getByText("2-day streak")).toBeInTheDocument();
     expect(screen.getByText(/3 completed in the last 14 days/)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Completed tasks per day/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Dec 10: 2 completed/ })).toBeInTheDocument();
+    expect(screen.getByText("Today")).toBeInTheDocument();
   });
 
   it("shows an empty state until the first task is completed", () => {
@@ -37,5 +38,26 @@ describe("ProductivityChart", () => {
   it("renders nothing when there are no stats yet", () => {
     const { container } = render(<ProductivityChart stats={null} />);
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it("shows no numbers on the bars; tapping one shows its value, zero days are baselines", () => {
+    const { container } = render(<ProductivityChart stats={stats()} />);
+    // 12 of the 14 days are zero: thin baselines, not gray bars.
+    expect(container.querySelectorAll(".chart-bar-zero")).toHaveLength(12);
+    expect(container.querySelector(".chart-bar-value")).toBeNull();
+    // Tap today (2 completed): the caption line shows the value.
+    fireEvent.click(screen.getByRole("button", { name: /Dec 10: 2 completed/ }));
+    expect(screen.getByText("Dec 10: 2 completed")).toBeInTheDocument();
+    // Tap again: back to the range + total caption.
+    fireEvent.click(screen.getByRole("button", { name: /Dec 10: 2 completed/ }));
+    expect(screen.getByText(/3 completed in the last 14 days/)).toBeInTheDocument();
+  });
+
+  it("keeps the axis top a whole number of at least 2", () => {
+    expect(axisTop(0)).toBe(2);
+    expect(axisTop(1)).toBe(2);
+    expect(axisTop(3)).toBe(5);
+    expect(axisTop(7)).toBe(10);
+    expect(axisTop(12)).toBe(15);
   });
 });
