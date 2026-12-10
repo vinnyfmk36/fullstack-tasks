@@ -80,7 +80,7 @@ Endpoints: `GET /health`, `POST /api/auth/register`, `POST /api/auth/login`, `GE
 
 ## Live demo
 
-The app is live at https://fullstack-tasks-lilac.vercel.app/ — create an account, log in, and your tasks are saved per user. The frontend runs on Vercel and the API plus Postgres run on Render (https://fullstack-tasks-api.onrender.com, `/health` returns `{"status":"ok"}`). Note: the Render free plan sleeps after inactivity, so the first request after a while can take up to a minute to wake up.
+The app is live at https://fullstack-tasks-lilac.vercel.app/ — create an account, log in, and your tasks are saved per user. The frontend runs on Vercel and the API plus Postgres run on Render (https://fullstack-tasks-api.onrender.com, `/health` returns `{"status":"ok"}`). Note: the Render free plan sleeps after inactivity, so the first request after a while can take up to a minute to wake up. No account needed to look around: the login screen has a "Try the demo" button that opens a shared demo account with example tasks (due dates, subtasks, repeating tasks, dark mode, keyboard shortcuts). Don't put anything private in the demo account — everyone sees it.
 
 ## Architecture
 
