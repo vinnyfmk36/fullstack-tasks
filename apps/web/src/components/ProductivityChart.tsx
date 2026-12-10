@@ -1,4 +1,5 @@
 import { Flame } from "lucide-react";
+import { useState } from "react";
 import type { ProductivityStats } from "../types";
 
 /** Short label for a "YYYY-MM-DD" date, e.g. "Dec 8". */
@@ -12,20 +13,38 @@ function shortDate(date: string): string {
   });
 }
 
+/**
+ * Top of the y-axis: the smallest "nice" number that covers the max, so
+ * the axis only ever shows whole numbers and never tops out at 1.
+ */
+export function axisTop(max: number): number {
+  if (max <= 2) return 2;
+  if (max <= 5) return 5;
+  if (max <= 10) return 10;
+  return Math.ceil(max / 5) * 5;
+}
+
 interface ProductivityChartProps {
   stats: ProductivityStats | null;
 }
 
 /**
  * "Last 14 days" bar chart, hand-rolled divs (no chart library): one bar
- * per day, height by completions, today highlighted. The streak sits next
- * to the title. Empty state until the first task is completed.
+ * per day, height by completions, today highlighted. No number sits on
+ * the bars — tapping a bar shows its value in the caption line, hovering
+ * shows the native tooltip. Zero days are a thin baseline, not a bar.
+ * The streak sits next to the title. Empty state until the first task
+ * is completed.
  */
 export function ProductivityChart({ stats }: ProductivityChartProps) {
+  const [selected, setSelected] = useState<string | null>(null);
   if (!stats) return null;
-  const max = Math.max(1, ...stats.days.map((d) => d.completed));
+  const max = Math.max(0, ...stats.days.map((d) => d.completed));
+  const top = axisTop(max);
+  const mid = Math.round(top / 2);
   const first = stats.days[0];
   const last = stats.days[stats.days.length - 1];
+  const selectedDay = selected ? stats.days.find((d) => d.date === selected) : undefined;
 
   return (
     <section className="card productivity-chart" aria-label="Productivity, last 14 days">
@@ -44,29 +63,52 @@ export function ProductivityChart({ stats }: ProductivityChartProps) {
         </p>
       ) : (
         <>
-          <div className="chart-bars" role="img" aria-label={`Completed tasks per day, ${stats.totalCompleted} total in the last 14 days`}>
-            {stats.days.map((day, index) => {
-              const isToday = index === stats.days.length - 1;
-              return (
-                <div key={day.date} className="chart-bar-col">
-                  <span className="chart-bar-value" aria-hidden="true">
-                    {day.completed > 0 ? day.completed : ""}
-                  </span>
-                  <div
-                    className={`chart-bar${isToday ? " chart-bar-today" : ""}${day.completed === 0 ? " chart-bar-empty" : ""}`}
-                    style={{ height: `${Math.max(day.completed === 0 ? 4 : 12, (day.completed / max) * 100)}%` }}
+          <div className="chart-body">
+            <div className="chart-y-axis" aria-hidden="true">
+              <span>{top}</span>
+              <span>{mid}</span>
+              <span>0</span>
+            </div>
+            <div className="chart-bars">
+              {stats.days.map((day, index) => {
+                const isToday = index === stats.days.length - 1;
+                const isSelected = selected === day.date;
+                return (
+                  <button
+                    key={day.date}
+                    type="button"
+                    className="chart-bar-col"
+                    onClick={() => setSelected(isSelected ? null : day.date)}
+                    aria-label={`${shortDate(day.date)}: ${day.completed} completed`}
                     title={`${shortDate(day.date)}: ${day.completed} completed`}
-                  />
-                  <span className="chart-bar-date" aria-hidden="true">
+                  >
+                    <div
+                      className={`chart-bar${isToday ? " chart-bar-today" : ""}${day.completed === 0 ? " chart-bar-zero" : ""}${isSelected ? " chart-bar-selected" : ""}`}
+                      style={
+                        day.completed === 0
+                          ? undefined
+                          : { height: `${Math.max(12, (day.completed / top) * 100)}%` }
+                      }
+                    />
+                  </button>
+                );
+              })}
+            </div>
+            <div className="chart-dates" aria-hidden="true">
+              {stats.days.map((day, index) => {
+                const isToday = index === stats.days.length - 1;
+                return (
+                  <span key={day.date} className={isToday ? "chart-date-today" : undefined}>
                     {isToday ? "Today" : ""}
                   </span>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
-          <p className="chart-axis">
-            {first ? shortDate(first.date) : ""} — {last ? shortDate(last.date) : ""} ·{" "}
-            {stats.totalCompleted} completed in the last 14 days
+          <p className="chart-axis" aria-live="polite">
+            {selectedDay
+              ? `${shortDate(selectedDay.date)}: ${selectedDay.completed} completed`
+              : `${first ? shortDate(first.date) : ""} — ${last ? shortDate(last.date) : ""} · ${stats.totalCompleted} completed in the last 14 days`}
           </p>
         </>
       )}

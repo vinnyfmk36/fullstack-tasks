@@ -1,11 +1,12 @@
-import { CalendarClock, Circle, CircleCheck, ClockAlert, ListChecks } from "lucide-react";
+import { Circle, CircleCheck, ClockAlert, ListChecks } from "lucide-react";
 import type { TaskStats } from "../stats";
 
 interface StatsBarProps {
   stats: TaskStats;
 }
 
-/** Small progress overview: totals, completion percent, overdue and due today. */
+/** Small progress overview: totals and the completion bar. The numbers
+ *  appear once here — the bar shows the share, no sentence repeats it. */
 export function StatsBar({ stats }: StatsBarProps) {
   return (
     <section className="card stats-bar" aria-label="Task statistics">
@@ -31,13 +32,6 @@ export function StatsBar({ stats }: StatsBarProps) {
             to do
           </span>
         </div>
-        <div className="stat stat-due-today">
-          <span className="stat-value">{stats.dueToday}</span>
-          <span className="stat-label">
-            <CalendarClock size={13} />
-            due today
-          </span>
-        </div>
         {stats.overdue > 0 ? (
           <div className="stat stat-overdue">
             <span className="stat-value">{stats.overdue}</span>
@@ -59,11 +53,6 @@ export function StatsBar({ stats }: StatsBarProps) {
           aria-label={`${stats.completionPct}% of tasks done`}
         />
       </div>
-      <p className="stats-text">
-        {stats.total === 0
-          ? "No tasks yet."
-          : `${stats.completionPct}% done — ${stats.done} of ${stats.total} tasks finished.`}
-      </p>
     </section>
   );
 }

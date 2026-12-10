@@ -212,7 +212,7 @@ export function TaskList({
     return (
       <div className="empty-state">
         <span className="empty-state-icon" aria-hidden="true">
-          <Check size={28} color="#e34432" strokeWidth={2.2} />
+          <Check size={28} color="#4f46e5" strokeWidth={2.2} />
         </span>
         {hasTasks ? (
           <>
@@ -224,7 +224,7 @@ export function TaskList({
           </>
         ) : (
           <>
-            <p className="empty-state">No tasks yet. Add your first task above.</p>
+            <p className="empty-state">Nothing to do. Add a task above.</p>
             <button type="button" className="btn btn-secondary" onClick={onLoadExamples}>
               <Sparkles size={15} />
               Load example tasks

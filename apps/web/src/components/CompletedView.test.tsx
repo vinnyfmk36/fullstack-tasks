@@ -53,7 +53,7 @@ describe("CompletedView", () => {
     const onDelete = vi.fn();
     render(<CompletedView tasks={[doneTask()]} onToggleDone={onToggleDone} onDelete={onDelete} />);
 
-    fireEvent.click(screen.getByLabelText(/Mark "Finish the portfolio README" as not done/));
+    fireEvent.click(screen.getByRole("button", { name: /Reopen "Finish the portfolio README"/ }));
     expect(onToggleDone).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }));
 
     fireEvent.click(screen.getByRole("button", { name: "Delete Finish the portfolio README" }));

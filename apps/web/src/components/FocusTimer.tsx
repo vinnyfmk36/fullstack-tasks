@@ -1,5 +1,7 @@
 import {
   Check,
+  ChevronDown,
+  ChevronUp,
   Pause,
   Play,
   RotateCcw,
@@ -27,8 +29,11 @@ import type { Task } from "../types";
 
 interface FocusTimerProps {
   task: Task;
-  /** Page title to restore when the timer closes, e.g. "(3) fullstack-tasks". */
+  /** Page title to restore when the timer closes, e.g. "(3) NextUp". */
   baseTitle: string;
+  /** On phones the timer is a slim bar until expanded to the full panel. */
+  expanded: boolean;
+  onToggleExpanded: () => void;
   onClose: () => void;
   onMarkDone: (taskId: number) => void;
   onSessionRecorded: (taskId: number, count: number) => void;
@@ -69,6 +74,8 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 export function FocusTimer({
   task,
   baseTitle,
+  expanded,
+  onToggleExpanded,
   onClose,
   onMarkDone,
   onSessionRecorded,
@@ -180,7 +187,7 @@ export function FocusTimer({
 
   return (
     <section
-      className="focus-timer"
+      className={`focus-timer${expanded ? " focus-expanded" : ""}`}
       aria-label={`Focus timer for ${task.title}`}
       role="region"
     >
@@ -190,6 +197,37 @@ export function FocusTimer({
       <p aria-live="polite" className="sr-only">
         {announcement}
       </p>
+
+      {/* Slim bar, shown on phones until the full panel is opened:
+          time, task name, pause, expand. */}
+      <div className="focus-slimbar">
+        <span
+          className="focus-countdown-inline"
+          role="timer"
+          aria-label={`${focusPhaseLabel(session)}: ${formatCountdown(session.remainingSeconds)} remaining for ${task.title}`}
+        >
+          {formatCountdown(session.remainingSeconds)}
+        </span>
+        <p className="focus-task-title">{task.title}</p>
+        {session.status === "running" ? (
+          <button type="button" className="btn btn-ghost btn-small" onClick={handlePause} aria-label="Pause focus timer">
+            <Pause size={15} />
+          </button>
+        ) : (
+          <button type="button" className="btn btn-ghost btn-small" onClick={handleStart} aria-label="Start focus timer">
+            <Play size={15} />
+          </button>
+        )}
+        <button
+          type="button"
+          className="btn btn-ghost btn-small"
+          onClick={onToggleExpanded}
+          aria-label="Open the full focus timer"
+          aria-expanded={expanded}
+        >
+          <ChevronUp size={15} />
+        </button>
+      </div>
 
       <div className="focus-timer-main">
         <div
@@ -302,6 +340,16 @@ export function FocusTimer({
         >
           {muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
           {muted ? "Sound off" : "Sound on"}
+        </button>
+        <button
+          type="button"
+          className="btn btn-ghost focus-expand-btn"
+          onClick={onToggleExpanded}
+          aria-label="Show less"
+          aria-expanded={expanded}
+        >
+          <ChevronDown size={15} />
+          Show less
         </button>
         <button
           type="button"

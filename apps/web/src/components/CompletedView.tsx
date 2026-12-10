@@ -1,4 +1,5 @@
-import { formatDueDate, todayString } from "../dueDates";
+import { Undo2 } from "lucide-react";
+import { dateAfter, formatDueDate, localDateString, todayString } from "../dueDates";
 import type { Task } from "../types";
 import { PRIORITY_LABELS } from "../types";
 import { DeleteButton } from "./DeleteButton";
@@ -13,15 +14,14 @@ interface CompletedViewProps {
 /** Heading for a completion-day group: Today, Yesterday, or "Dec 8". */
 function groupHeading(date: string, today: string): string {
   if (date === today) return "Today";
-  const [y, m, d] = today.split("-").map(Number);
-  const yesterday = new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
-  if (date === yesterday) return "Yesterday";
+  if (date === dateAfter(-1, today)) return "Yesterday";
   return formatDueDate(date);
 }
 
 /**
  * History view: done tasks grouped by the day they were completed, newest
- * day first. A finished task can be uncompleted from here, or deleted.
+ * day first. The group heading is the only date shown — a finished task
+ * gets one action (Reopen) plus Delete, nothing else.
  * Tasks without a completion time (finished before completedAt existed)
  * sit under "Earlier".
  */
@@ -29,7 +29,9 @@ export function CompletedView({ tasks, onToggleDone, onDelete }: CompletedViewPr
   const today = todayString();
   const groups = new Map<string, Task[]>();
   for (const task of tasks) {
-    const key = task.completedAt ? task.completedAt.slice(0, 10) : "earlier";
+    // Group by the completion's local date, not the UTC date of the
+    // stored timestamp (after 21:00 in America/Sao_Paulo those differ).
+    const key = task.completedAt ? localDateString(task.completedAt) : "earlier";
     const list = groups.get(key) ?? [];
     list.push(task);
     groups.set(key, list);
@@ -50,22 +52,23 @@ export function CompletedView({ tasks, onToggleDone, onDelete }: CompletedViewPr
           <ul className="task-list">
             {(groups.get(key) ?? []).map((task) => (
               <li key={task.id} className={`task-card priority-${task.priority}`}>
-                <label className="task-title">
-                  <input
-                    type="checkbox"
-                    className={`task-checkbox checkbox-${task.priority}`}
-                    checked
-                    onChange={() => onToggleDone(task)}
-                    aria-label={`Mark "${task.title}" as not done`}
-                  />{" "}
+                <div className="task-title">
                   <strong className="done">{task.title}</strong>
-                </label>
+                </div>
                 <div className="task-meta">
                   <span className={`pill pill-${task.priority}`}>{PRIORITY_LABELS[task.priority]} priority</span>
-                  {task.completedAt ? (
-                    <span className="due-label">Completed {formatDueDate(task.completedAt.slice(0, 10))}</span>
-                  ) : null}
-                  <DeleteButton label={task.title} onDelete={() => onDelete(task)} />
+                  <div className="task-actions">
+                    <button
+                      type="button"
+                      className="btn btn-ghost"
+                      onClick={() => onToggleDone(task)}
+                      aria-label={`Reopen "${task.title}"`}
+                    >
+                      <Undo2 size={15} />
+                      Reopen
+                    </button>
+                    <DeleteButton label={task.title} onDelete={() => onDelete(task)} />
+                  </div>
                 </div>
                 {task.description ? <p className="task-description">{task.description}</p> : null}
               </li>
