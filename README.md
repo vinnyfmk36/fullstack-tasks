@@ -1,11 +1,11 @@
-# fullstack-tasks
+# NextUp
 
 [![CI](https://github.com/vinnyfmk36/fullstack-tasks/actions/workflows/ci.yml/badge.svg)](https://github.com/vinnyfmk36/fullstack-tasks/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Node](https://img.shields.io/badge/node-22-brightgreen.svg)](https://nodejs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue.svg)](https://www.typescriptlang.org/)
 
-A small task manager in TypeScript, React and Node.
+A small task manager in TypeScript, React and Node — organize your tasks and know what to do next.
 
 ![Screenshot](docs/screenshot.png)
 
@@ -110,14 +110,26 @@ The frontend talks to the API over HTTP and nothing else. Every tasks request ca
 │   │   ├── src
 │   │   │   ├── migrations/001_create_tasks.sql
 │   │   │   ├── migrations/002_add_users.sql
+│   │   │   ├── migrations/003_add_due_date.sql
+│   │   │   ├── migrations/004_add_parent_id.sql
+│   │   │   ├── migrations/005_add_repeat.sql
+│   │   │   ├── migrations/006_add_display_name.sql
+│   │   │   ├── migrations/007_add_completed_at.sql
+│   │   │   ├── migrations/008_add_deleted_at.sql
 │   │   │   ├── routes/auth.ts
+│   │   │   ├── routes/demo.ts
 │   │   │   ├── routes/tasks.ts
 │   │   │   ├── app.ts
 │   │   │   ├── auth.ts
 │   │   │   ├── auth.test.ts
+│   │   │   ├── demo.test.ts
 │   │   │   ├── index.ts
 │   │   │   ├── migrate.ts
 │   │   │   ├── migration.ts
+│   │   │   ├── productivity.ts
+│   │   │   ├── productivity.test.ts
+│   │   │   ├── repeat.ts
+│   │   │   ├── repeat.test.ts
 │   │   │   ├── seed.ts
 │   │   │   ├── seed-data.ts
 │   │   │   ├── store.ts
@@ -131,18 +143,32 @@ The frontend talks to the API over HTTP and nothing else. Every tasks request ca
 │   │   └── vitest.config.ts
 │   └── web/                  # React + Vite frontend
 │       ├── src
+│       │   ├── components/AccountMenu.tsx
 │       │   ├── components/AuthForm.tsx
+│       │   ├── components/CompletedView.tsx
+│       │   ├── components/DeleteButton.tsx
+│       │   ├── components/DueDateChips.tsx
+│       │   ├── components/FocusTimer.tsx
 │       │   ├── components/NextTaskCard.tsx
+│       │   ├── components/ProductivityChart.tsx
+│       │   ├── components/StatsBar.tsx
 │       │   ├── components/TaskForm.tsx
 │       │   ├── components/TaskList.tsx
+│       │   ├── components/TrashView.tsx
 │       │   ├── App.tsx
 │       │   ├── App.test.tsx
 │       │   ├── api.ts
+│       │   ├── avatar.ts
+│       │   ├── dueDates.ts
+│       │   ├── focusTimer.ts
 │       │   ├── index.css
 │       │   ├── main.tsx
 │       │   ├── nextTask.ts
 │       │   ├── nextTask.test.ts
+│       │   ├── sortTasks.ts
+│       │   ├── stats.ts
 │       │   ├── test-setup.ts
+│       │   ├── theme.ts
 │       │   ├── types.ts
 │       │   └── vite-env.d.ts
 │       ├── .env.example
@@ -153,6 +179,7 @@ The frontend talks to the API over HTTP and nothing else. Every tasks request ca
 │       └── vitest.config.ts
 ├── docs
 │   ├── ARCHITECTURE.md
+│   ├── GAP-RESEARCH.md
 │   └── screenshot.png
 ├── CONTRIBUTING.md
 ├── docker-compose.yml
@@ -162,11 +189,11 @@ The frontend talks to the API over HTTP and nothing else. Every tasks request ca
 
 ## Roadmap
 
-- Live demo link — done, the app is fully live (frontend on Vercel, API + Postgres on Render)
-- Due dates and task ordering
-- Run the web app in Docker too, with `docker compose up` starting everything
+Done: login and per-user tasks (JWT, bcrypt, 7-day sessions), live demo (frontend on Vercel, API + Postgres on Render), due dates, subtasks and repeating tasks, the "What should I do next?" card, the "Last 14 days" chart with streak, Completed history, Trash with undo, focus timer, dark mode, and the one-click demo account.
 
-Done so far: login and per-user tasks, the "What should I do next?" card.
+Next:
+- Run the web app in Docker too, with `docker compose up` starting everything
+- Task ordering (drag to reorder) and due-date ordering in the list
 
 ## Contributing
 
