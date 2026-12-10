@@ -91,7 +91,7 @@ describe("TaskList", () => {
 
   it("shows an empty state with a button to load example tasks", () => {
     const { onLoadExamples } = renderList([]);
-    expect(screen.getByText("No tasks yet. Add your first task above.")).toBeInTheDocument();
+    expect(screen.getByText("Nothing to do. Add a task above.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Load example tasks" }));
     expect(onLoadExamples).toHaveBeenCalled();
   });
@@ -168,9 +168,13 @@ describe("TaskList", () => {
 });
 
 describe("StatsBar", () => {
-  it("shows totals and the completion percent", () => {
+  it("shows totals and the completion percent once, on the progress bar", () => {
     render(<StatsBar stats={computeStats(tasks, "2026-12-10")} />);
-    expect(screen.getByText("33% done — 1 of 3 tasks finished.")).toBeInTheDocument();
+    // The numbers appear once in the row; the percent lives on the bar only.
+    expect(screen.getByText("total")).toBeInTheDocument();
+    expect(screen.getByText("done")).toBeInTheDocument();
+    expect(screen.getByText("to do")).toBeInTheDocument();
+    expect(screen.queryByText(/% done/)).not.toBeInTheDocument();
     expect(screen.getByLabelText("33% of tasks done")).toBeInTheDocument();
   });
 });

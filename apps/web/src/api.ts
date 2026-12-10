@@ -1,3 +1,4 @@
+import { todayString } from "./dueDates";
 import type {
   ProductivityStats,
   PublicUser,
@@ -99,15 +100,24 @@ export async function updateDisplayName(displayName: string): Promise<PublicUser
   return handle<PublicUser>(res);
 }
 
-/** Completions per day for the last 14 days, plus the streak. */
+/** Completions per day for the last 14 days, plus the streak. The client's
+ *  local date and timezone go along, so the chart ends on the user's day,
+ *  not the server's UTC day. */
 export async function fetchTaskStats(): Promise<ProductivityStats> {
-  const res = await fetch(`${API_URL}/api/tasks/stats?days=14`, { headers: authHeaders() });
+  const today = todayString();
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const params = new URLSearchParams({ days: "14", today, tz });
+  const res = await fetch(`${API_URL}/api/tasks/stats?${params}`, { headers: authHeaders() });
   return handle<ProductivityStats>(res);
 }
 
 /** One click, no password: logs into the shared demo account (demo@fullstack-tasks.app). */
 export async function enterDemo(): Promise<AuthResponse> {
-  const res = await fetch(`${API_URL}/api/auth/demo`, { method: "POST" });
+  const res = await fetch(`${API_URL}/api/auth/demo`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ today: todayString() }),
+  });
   return handle<AuthResponse>(res);
 }
 

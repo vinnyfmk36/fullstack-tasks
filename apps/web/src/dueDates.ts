@@ -8,6 +8,13 @@ export function todayString(now = new Date()): string {
   return `${year}-${month}-${day}`;
 }
 
+/** Local "YYYY-MM-DD" for an ISO timestamp, e.g. a completedAt value.
+ *  Slicing the timestamp would give the UTC date, which is tomorrow
+ *  after 21:00 in America/Sao_Paulo. */
+export function localDateString(iso: string): string {
+  return todayString(new Date(iso));
+}
+
 function daysBetween(from: string, to: string): number {
   const [y1, m1, d1] = from.split("-").map(Number);
   const [y2, m2, d2] = to.split("-").map(Number);

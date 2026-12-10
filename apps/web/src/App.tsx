@@ -49,6 +49,7 @@ import { computeStats } from "./stats";
 import { useTheme } from "./theme";
 import type { ProductivityStats, RepeatRule, Task, TaskPriority, TaskStatus } from "./types";
 
+const APP_NAME = "NextUp";
 const DEMO_EMAIL = "demo@fullstack-tasks.app";
 
 function isAuthError(err: unknown): boolean {
@@ -82,6 +83,7 @@ export function App() {
   const [error, setError] = useState("");
   const [demoBusy, setDemoBusy] = useState(false);
   const [focusTask, setFocusTask] = useState<Task | null>(null);
+  const [focusExpanded, setFocusExpanded] = useState(false);
   const [focusCounts, setFocusCounts] = useState<Record<number, number>>(() =>
     readFocusCounts(),
   );
@@ -157,14 +159,19 @@ export function App() {
   const doneCount = tasks.filter((t) => t.status === "done").length;
   const openCount = tasks.length - doneCount;
 
-  // Browser tab title: "(3) fullstack-tasks" so the open-task count is
+  // A new focus task starts collapsed (slim bar on phones).
+  useEffect(() => {
+    setFocusExpanded(false);
+  }, [focusTask?.id]);
+
+  // Browser tab title: "(3) NextUp" so the open-task count is
   // visible even when the tab is in the background. The focus timer
   // temporarily replaces it with the countdown while it runs.
   const baseTitle = auth
     ? openCount > 0
-      ? `(${openCount}) fullstack-tasks`
-      : "fullstack-tasks"
-    : "fullstack-tasks";
+      ? `(${openCount}) ${APP_NAME}`
+      : APP_NAME
+    : APP_NAME;
   useEffect(() => {
     document.title = baseTitle;
   }, [baseTitle]);
@@ -469,7 +476,7 @@ export function App() {
             <Check size={20} color="#ffffff" strokeWidth={2.5} />
           </span>
           <div>
-            <h1>fullstack-tasks</h1>
+            <h1>{APP_NAME}</h1>
             <p>
               {auth
                 ? "Your tasks, private to your account."
@@ -507,26 +514,25 @@ export function App() {
           </div>
         </div>
       </header>
-      <main className="app">
+      <main className={focusTask ? `app app-focus-open${focusExpanded ? " app-focus-expanded" : ""}` : "app"}>
         {!auth ? (
           <div className="auth-layout">
             <div className="auth-hero">
               <span className="logo-mark" aria-hidden="true">
                 <Check size={30} color="#ffffff" strokeWidth={2.5} />
               </span>
-              <h2>Get things done, one task at a time.</h2>
-              <p>A small task manager with priorities and a next-task pick, built to learn the stack properly.</p>
+              <h2>Organize your tasks and know what to do next.</h2>
               <div className="auth-features">
                 <span className="auth-feature">
-                  <Check size={14} color="#e34432" strokeWidth={2.5} />
+                  <Check size={14} color="#4f46e5" strokeWidth={2.5} />
                   Private accounts
                 </span>
                 <span className="auth-feature">
-                  <Check size={14} color="#e34432" strokeWidth={2.5} />
+                  <Check size={14} color="#4f46e5" strokeWidth={2.5} />
                   Smart priorities
                 </span>
                 <span className="auth-feature">
-                  <Check size={14} color="#e34432" strokeWidth={2.5} />
+                  <Check size={14} color="#4f46e5" strokeWidth={2.5} />
                   Next-task pick
                 </span>
               </div>
@@ -543,8 +549,7 @@ export function App() {
           <>
             {isDemo ? (
               <p role="status" className="demo-banner">
-                You are browsing the shared demo account — anything you change here is visible to
-                everyone. Create your own account to keep tasks private.
+                Shared demo account — anything you change here is visible to everyone.
               </p>
             ) : null}
 
@@ -584,6 +589,8 @@ export function App() {
             ) : (
               <section className="card">
                 <h2>Tasks</h2>
+              {tasks.length > 0 ? (
+                <>
               <div
                 className="date-views"
                 role="group"
@@ -657,6 +664,8 @@ export function App() {
                   </select>
                 </div>
               </div>
+                </>
+              ) : null}
 
               <div className="list-actions">
                 {doneCount > 0 ? (
@@ -709,8 +718,8 @@ export function App() {
           </>
         )}
       </main>
-      <footer className="app-footer">
-        <p>fullstack-tasks — React, Node &amp; PostgreSQL. Your tasks are private to your account.</p>
+      <footer className={focusTask ? `app-footer app-footer-focus-open${focusExpanded ? " app-footer-focus-expanded" : ""}` : "app-footer"}>
+        <p>{APP_NAME} — React, Node &amp; PostgreSQL. Your tasks are private to your account.</p>
         {auth ? (
           <p className="shortcuts-hint">
             Shortcuts: <kbd>N</kbd> new task · <kbd>/</kbd> search · <kbd>D</kbd> dark mode ·{" "}
@@ -722,6 +731,8 @@ export function App() {
         <FocusTimer
           task={focusTask}
           baseTitle={baseTitle}
+          expanded={focusExpanded}
+          onToggleExpanded={() => setFocusExpanded((v) => !v)}
           onClose={() => setFocusTask(null)}
           onMarkDone={handleFocusMarkDone}
           onSessionRecorded={handleFocusSessionRecorded}
