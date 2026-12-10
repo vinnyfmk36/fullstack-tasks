@@ -138,6 +138,22 @@ export function tasksRouter(store: TaskStore): Router {
     res.json(tasks);
   });
 
+  // Productivity stats: completions per day for the last `days` days
+  // (default 14, 1–90), plus the current streak and the all-time total.
+  // Registered before "/:id" so "stats" is not read as a task id.
+  router.get("/stats", async (req: Request, res: Response) => {
+    const raw = typeof req.query.days === "string" ? Number(req.query.days) : 14;
+    const days = Number.isInteger(raw) ? Math.min(90, Math.max(1, raw)) : 14;
+    const stats = await store.stats(userId(req), days);
+    res.json(stats);
+  });
+
+  // Trash: tasks that were deleted but can still be restored. Listed
+  // newest first. Also before "/:id", for the same reason.
+  router.get("/trash", async (req: Request, res: Response) => {
+    res.json(await store.listTrash(userId(req)));
+  });
+
   router.get("/:id", async (req: Request, res: Response) => {
     const id = parseId(req);
     if (id === null) {
@@ -236,9 +252,40 @@ export function tasksRouter(store: TaskStore): Router {
       res.status(400).json({ error: "id must be a positive number." });
       return;
     }
+    // Soft delete: the task moves to the trash (see /trash) and can be
+    // restored. Only "Delete forever" removes the row for good.
     const removed = await store.remove(userId(req), id);
     if (!removed) {
       res.status(404).json({ error: "Task not found." });
+      return;
+    }
+    res.status(204).send();
+  });
+
+  router.post("/:id/restore", async (req: Request, res: Response) => {
+    const id = parseId(req);
+    if (id === null) {
+      res.status(400).json({ error: "id must be a positive number." });
+      return;
+    }
+    const restored = await store.restore(userId(req), id);
+    if (!restored) {
+      res.status(404).json({ error: "Task not found in the trash." });
+      return;
+    }
+    const task = await store.get(userId(req), id);
+    res.json(task);
+  });
+
+  router.delete("/:id/permanent", async (req: Request, res: Response) => {
+    const id = parseId(req);
+    if (id === null) {
+      res.status(400).json({ error: "id must be a positive number." });
+      return;
+    }
+    const purged = await store.purge(userId(req), id);
+    if (!purged) {
+      res.status(404).json({ error: "Task not found in the trash." });
       return;
     }
     res.status(204).send();
