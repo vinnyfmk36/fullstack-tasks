@@ -1,3 +1,18 @@
+import {
+  ArrowUpDown,
+  CalendarDays,
+  CalendarRange,
+  Check,
+  ClockAlert,
+  Eraser,
+  LayoutList,
+  Moon,
+  Search,
+  Sun,
+  Trash2,
+  Undo2,
+  type LucideIcon,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   clearAuth,
@@ -439,11 +454,11 @@ export function App() {
     }
   }
 
-  const dateViews: { id: DateView; label: string }[] = [
-    { id: "all", label: "All" },
-    { id: "today", label: "Today" },
-    { id: "week", label: "Next 7 days" },
-    { id: "overdue", label: "Overdue" },
+  const dateViews: { id: DateView; label: string; icon: LucideIcon }[] = [
+    { id: "all", label: "All", icon: LayoutList },
+    { id: "today", label: "Today", icon: CalendarDays },
+    { id: "week", label: "Next 7 days", icon: CalendarRange },
+    { id: "overdue", label: "Overdue", icon: ClockAlert },
   ];
 
   return (
@@ -451,15 +466,7 @@ export function App() {
       <header className="app-header">
         <div className="app-header-inner">
           <span className="logo-mark" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-              <path
-                d="M4 10.5l4 4 8-9"
-                stroke="#ffffff"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
+            <Check size={20} color="#ffffff" strokeWidth={2.5} />
           </span>
           <div>
             <h1>fullstack-tasks</h1>
@@ -479,25 +486,12 @@ export function App() {
             >
               {theme === "light" ? (
                 <>
-                  <svg width="15" height="15" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                    <path
-                      d="M10 2a8 8 0 1 0 8 8A6.5 6.5 0 0 1 10 2Z"
-                      fill="currentColor"
-                    />
-                  </svg>
+                  <Moon size={15} />
                   Dark mode
                 </>
               ) : (
                 <>
-                  <svg width="15" height="15" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                    <circle cx="10" cy="10" r="4" fill="currentColor" />
-                    <path
-                      d="M10 1v2M10 17v2M1 10h2M17 10h2M3 3l1.5 1.5M15.5 15.5L17 17M17 3l-1.5 1.5M4.5 15.5L3 17"
-                      stroke="currentColor"
-                      strokeWidth="1.6"
-                      strokeLinecap="round"
-                    />
-                  </svg>
+                  <Sun size={15} />
                   Light mode
                 </>
               )}
@@ -518,35 +512,21 @@ export function App() {
           <div className="auth-layout">
             <div className="auth-hero">
               <span className="logo-mark" aria-hidden="true">
-                <svg width="30" height="30" viewBox="0 0 20 20" fill="none">
-                  <path
-                    d="M4 10.5l4 4 8-9"
-                    stroke="#ffffff"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
+                <Check size={30} color="#ffffff" strokeWidth={2.5} />
               </span>
               <h2>Get things done, one task at a time.</h2>
               <p>A small task manager with priorities and a next-task pick, built to learn the stack properly.</p>
               <div className="auth-features">
                 <span className="auth-feature">
-                  <svg width="14" height="14" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                    <path d="M4 10.5l4 4 8-9" stroke="#e34432" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
+                  <Check size={14} color="#e34432" strokeWidth={2.5} />
                   Private accounts
                 </span>
                 <span className="auth-feature">
-                  <svg width="14" height="14" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                    <path d="M4 10.5l4 4 8-9" stroke="#e34432" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
+                  <Check size={14} color="#e34432" strokeWidth={2.5} />
                   Smart priorities
                 </span>
                 <span className="auth-feature">
-                  <svg width="14" height="14" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                    <path d="M4 10.5l4 4 8-9" stroke="#e34432" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
+                  <Check size={14} color="#e34432" strokeWidth={2.5} />
                   Next-task pick
                 </span>
               </div>
@@ -617,13 +597,17 @@ export function App() {
                     aria-pressed={dateView === view.id}
                     onClick={() => setDateView(view.id)}
                   >
+                    <view.icon size={14} />
                     {view.label}
                   </button>
                 ))}
               </div>
               <div className="filters">
                 <div className="field">
-                  <label htmlFor="search">Search</label>
+                  <label htmlFor="search">
+                    <Search size={14} />
+                    Search
+                  </label>
                   <input
                     id="search"
                     value={search}
@@ -658,7 +642,10 @@ export function App() {
                   </select>
                 </div>
                 <div className="field">
-                  <label htmlFor="sort-order">Sort by</label>
+                  <label htmlFor="sort-order">
+                    <ArrowUpDown size={14} />
+                    Sort by
+                  </label>
                   <select
                     id="sort-order"
                     value={sortOrder}
@@ -674,10 +661,12 @@ export function App() {
               <div className="list-actions">
                 {doneCount > 0 ? (
                   <button type="button" className="btn btn-secondary" onClick={handleClearCompleted}>
+                    <Eraser size={15} />
                     {confirmingClear ? "Click again to clear" : `Clear completed (${doneCount})`}
                   </button>
                 ) : null}
                 <button type="button" className="btn btn-ghost" onClick={handleShowTrash}>
+                  <Trash2 size={15} />
                   Trash
                 </button>
               </div>
@@ -740,6 +729,7 @@ export function App() {
       ) : null}
       {auth && undo ? (
         <div className="undo-toast" role="status">
+          <Undo2 size={15} aria-hidden="true" />
           <span>{undo.label}</span>
           <button type="button" className="btn btn-primary btn-small" onClick={handleUndo}>
             Undo

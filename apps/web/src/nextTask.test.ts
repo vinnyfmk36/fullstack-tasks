@@ -13,6 +13,8 @@ function task(overrides: Partial<Task> & { id: number }): Task {
     repeat: "none",
     createdAt: "2026-12-10T10:00:00.000Z",
     updatedAt: "2026-12-10T10:00:00.000Z",
+    completedAt: null,
+    deletedAt: null,
     ...overrides,
   };
 }

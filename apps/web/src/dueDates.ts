@@ -33,6 +33,16 @@ export function isDueWithinDays(task: Task, days: number, today = todayString())
   return diff >= 0 && diff <= days;
 }
 
+/** "2026-12-10" + 7 days -> "2026-12-17". Handles month and year rollover. */
+export function dateAfter(days: number, from = todayString()): string {
+  const [year, month, day] = from.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day + days));
+  const y = date.getUTCFullYear();
+  const m = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(date.getUTCDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
 /** Short human label for a due date, e.g. "Today", "Tomorrow", "Overdue by 2 days", "Dec 31". */
 export function dueDateLabel(task: Task, today = todayString()): string | null {
   if (!task.dueDate) return null;

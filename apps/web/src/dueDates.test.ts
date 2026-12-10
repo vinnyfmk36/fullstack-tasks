@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  dateAfter,
   dueDateLabel,
   filterByDateView,
   formatDueDate,
@@ -22,6 +23,8 @@ function task(overrides: Partial<Task> & { id: number }): Task {
     repeat: "none",
     createdAt: "2026-12-10T10:00:00.000Z",
     updatedAt: "2026-12-10T10:00:00.000Z",
+    completedAt: null,
+    deletedAt: null,
     ...overrides,
   };
 }
@@ -50,6 +53,14 @@ describe("due date helpers", () => {
     expect(dueDateLabel(task({ id: 5, dueDate: "2026-12-25" }), TODAY)).toBe("Due Dec 25");
     expect(dueDateLabel(task({ id: 6, dueDate: null }), TODAY)).toBeNull();
     expect(formatDueDate("2026-12-31")).toBe("Dec 31");
+  });
+
+  it("computes dates after N days, across month and year boundaries", () => {
+    expect(dateAfter(0, TODAY)).toBe("2026-12-10");
+    expect(dateAfter(1, TODAY)).toBe("2026-12-11");
+    expect(dateAfter(7, TODAY)).toBe("2026-12-17");
+    expect(dateAfter(7, "2026-12-28")).toBe("2027-01-04");
+    expect(dateAfter(1, "2026-02-28")).toBe("2026-03-01");
   });
 
   it("filters the Today, Next 7 days and Overdue views", () => {

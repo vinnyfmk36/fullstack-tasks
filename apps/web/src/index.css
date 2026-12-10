@@ -330,8 +330,78 @@ select {
   padding-right: 2rem;
 }
 
-/* ---- Buttons ---- */
+/* ---- Icons (lucide-react): keep every icon aligned with its label and
+   never let it stretch or wrap on its own. Icons are decorative
+   (aria-hidden), so labels and accessible names are unchanged. ---- */
+.btn svg,
+.date-view-btn svg,
+.due-chip svg,
+.focus-duration-btn svg,
+.auth-feature svg,
+.due-label svg,
+.repeat-label svg,
+.focus-count svg,
+.streak-badge svg,
+.stat-label svg,
+.subtask-progress svg,
+.next-task-eyebrow svg,
+.trash-header svg,
+.undo-toast svg {
+  flex-shrink: 0;
+}
+
+/* Icon + label rows: date views, due-date chips, duration presets. */
+.date-view-btn,
+.due-chip,
+.focus-duration-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+/* Labels that carry a small leading icon (Search, Sort by). */
+.field > label {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+/* Small inline markers: due date / repeat / focus count / streak / stats. */
+.streak-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.due-label,
+.repeat-label,
+.focus-count {
+  gap: 0.3rem;
+}
+
+.stat-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.subtask-progress {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.next-task-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
 .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
   padding: 0.65rem 1.15rem;
   border-radius: 10px;
   border: 1px solid transparent;

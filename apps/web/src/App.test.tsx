@@ -23,6 +23,8 @@ const tasks: Task[] = [
     repeat: "none",
     createdAt: "2026-12-10T00:00:00.000Z",
     updatedAt: "2026-12-10T00:00:00.000Z",
+    completedAt: null,
+    deletedAt: null,
   },
   {
     id: 2,
@@ -35,6 +37,8 @@ const tasks: Task[] = [
     repeat: "none",
     createdAt: "2026-12-10T00:00:00.000Z",
     updatedAt: "2026-12-10T00:00:00.000Z",
+    completedAt: null,
+    deletedAt: null,
   },
   {
     id: 3,
@@ -47,10 +51,12 @@ const tasks: Task[] = [
     repeat: "none",
     createdAt: "2026-12-10T00:00:00.000Z",
     updatedAt: "2026-12-10T00:00:00.000Z",
+    completedAt: null,
+    deletedAt: null,
   },
 ];
 
-function renderList(list: Task[] = tasks) {
+function renderList(list: Task[] = tasks, focusCounts: Record<number, number> = {}) {
   const handlers = {
     onToggleDone: vi.fn(),
     onStatusChange: vi.fn(),
@@ -58,6 +64,10 @@ function renderList(list: Task[] = tasks) {
     onEdit: vi.fn(),
     onAddSubtask: vi.fn(),
     onLoadExamples: vi.fn(),
+    onFocus: vi.fn(),
+    focusCounts,
+    hasTasks: list.length > 0,
+    onClearFilters: vi.fn(),
   };
   render(<TaskList tasks={list} {...handlers} />);
   return handlers;
@@ -124,6 +134,36 @@ describe("TaskList", () => {
     fireEvent.change(input, { target: { value: "Watch the intro video" } });
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
     expect(onAddSubtask).toHaveBeenCalledWith(tasks[0], "Watch the intro video");
+  });
+
+  it("asks before deleting: one click asks, the second deletes", () => {
+    const { onDelete } = renderList();
+    fireEvent.click(screen.getByRole("button", { name: "Delete Learn React" }));
+    expect(onDelete).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("button", { name: "Confirm delete Learn React" }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Confirm delete Learn React" }));
+    expect(onDelete).toHaveBeenCalledWith(tasks[0]);
+  });
+
+  it("starts a focus session from the task card and shows its count", () => {
+    const { onFocus } = renderList(tasks, { 1: 2 });
+    fireEvent.click(screen.getByRole("button", { name: "Focus on Learn React" }));
+    expect(onFocus).toHaveBeenCalledWith(tasks[0]);
+    expect(screen.getByText("2 focus sessions")).toBeInTheDocument();
+    // Done tasks have no Focus button.
+    expect(screen.queryByRole("button", { name: "Focus on Ship v1" })).not.toBeInTheDocument();
+  });
+
+  it("fills the due date from a quick chip in the edit form", () => {
+    renderList();
+    fireEvent.click(screen.getByRole("button", { name: "Edit Learn React" }));
+    fireEvent.click(screen.getByRole("button", { name: "Tomorrow" }));
+    const dateInput = screen.getByLabelText("Due date") as HTMLInputElement;
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    expect(dateInput.value).toBe(tomorrow.toISOString().slice(0, 10));
   });
 });
 
