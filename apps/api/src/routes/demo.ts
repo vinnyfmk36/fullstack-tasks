@@ -22,14 +22,21 @@ export function demoRouter(userStore: UserStore, taskStore: TaskStore, jwtSecret
 
   // One click, no password typed anywhere: creates the demo account on
   // first use, seeds its 5 example tasks when the list is empty, and
-  // returns a token, exactly like a login.
-  router.post("/", async (_req: Request, res: Response) => {
+  // returns a token, exactly like a login. The client may send its local
+  // `today` so the seeded due dates land on the user's days, not the
+  // server's UTC day.
+  router.post("/", async (req: Request, res: Response) => {
     let user = await userStore.findByEmail(DEMO_EMAIL);
     if (!user) {
       const passwordHash = await bcrypt.hash(getDemoPassword(), 10);
       user = await userStore.create(DEMO_EMAIL, passwordHash);
     }
-    await taskStore.seedIfEmpty(user.id, demoTasks());
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const today =
+      typeof body.today === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.today)
+        ? body.today
+        : undefined;
+    await taskStore.seedIfEmpty(user.id, demoTasks(today));
     // Show off subtasks: the README task gets two checklist steps.
     const tasks = await taskStore.list(user.id, {});
     const parent = tasks.find((t) => t.title === "Finish the portfolio README");

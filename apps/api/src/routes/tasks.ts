@@ -11,6 +11,7 @@ import {
   type TaskInput,
 } from "../types.js";
 import { advanceDueDate } from "../repeat.js";
+import { isValidTimeZone } from "../productivity.js";
 import { seedTasks } from "../seed-data.js";
 
 function parseParentId(value: unknown): { parentId?: number | null; error?: string } {
@@ -140,11 +141,23 @@ export function tasksRouter(store: TaskStore): Router {
 
   // Productivity stats: completions per day for the last `days` days
   // (default 14, 1–90), plus the current streak and the all-time total.
+  // The client sends its local `today` (YYYY-MM-DD) and `tz` (IANA name)
+  // so the chart ends on the user's day, not the server's UTC day.
   // Registered before "/:id" so "stats" is not read as a task id.
   router.get("/stats", async (req: Request, res: Response) => {
     const raw = typeof req.query.days === "string" ? Number(req.query.days) : 14;
     const days = Number.isInteger(raw) ? Math.min(90, Math.max(1, raw)) : 14;
-    const stats = await store.stats(userId(req), days);
+    const today = typeof req.query.today === "string" ? req.query.today : undefined;
+    if (today !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(today)) {
+      res.status(400).json({ error: "today must be a date like 2026-12-31." });
+      return;
+    }
+    const timeZone = typeof req.query.tz === "string" ? req.query.tz : undefined;
+    if (timeZone !== undefined && !isValidTimeZone(timeZone)) {
+      res.status(400).json({ error: "tz must be an IANA timezone name." });
+      return;
+    }
+    const stats = await store.stats(userId(req), days, { today, timeZone });
     res.json(stats);
   });
 
