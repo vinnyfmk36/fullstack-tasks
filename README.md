@@ -80,7 +80,7 @@ Endpoints: `GET /health`, `POST /api/auth/register`, `POST /api/auth/login`, `GE
 
 ## Live demo
 
-Not live yet — the link goes here once it is deployed. The deploy path is: API plus Postgres on Render, Railway or Fly, and the frontend on Vercel or Netlify, with `DATABASE_URL` and `JWT_SECRET` set on the host. Until then, run it locally with the quick start above.
+The frontend is live at https://fullstack-tasks-lilac.vercel.app/ — it opens on the login screen. The API is not deployed yet, so login and tasks do not work there until the backend is up and the frontend points at it. The deploy path is: API plus Postgres on Render, Railway or Fly, and the frontend on Vercel or Netlify, with `DATABASE_URL` and `JWT_SECRET` set on the host. Until then, run it locally with the quick start above.
 
 ## Architecture
 
