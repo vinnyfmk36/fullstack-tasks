@@ -1,0 +1,90 @@
+import { useState, type FormEvent } from "react";
+import { login, register } from "../api";
+
+interface AuthFormProps {
+  onAuth: (email: string, token: string) => void;
+}
+
+export function AuthForm({ onAuth }: AuthFormProps) {
+  const [mode, setMode] = useState<"login" | "register">("login");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function handleSubmit(event: FormEvent): Promise<void> {
+    event.preventDefault();
+    setError("");
+    setBusy(true);
+    try {
+      const result = mode === "login" ? await login(email.trim(), password) : await register(email.trim(), password);
+      onAuth(result.user.email, result.token);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not log in.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="card">
+      <h2>{mode === "login" ? "Log in" : "Create your account"}</h2>
+      <p className="auth-note">
+        Your tasks are private to your account. Passwords are hashed on the server, never stored as
+        plain text.
+      </p>
+      <form onSubmit={handleSubmit} className="task-form">
+        <div className="field">
+          <label htmlFor="auth-email">Email</label>
+          <input
+            id="auth-email"
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="you@example.com"
+            autoComplete="email"
+            required
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="auth-password">Password</label>
+          <input
+            id="auth-password"
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder={mode === "register" ? "At least 8 characters" : "Your password"}
+            autoComplete={mode === "login" ? "current-password" : "new-password"}
+            minLength={8}
+            required
+          />
+        </div>
+        {error ? (
+          <p role="alert" className="error">
+            {error}
+          </p>
+        ) : null}
+        <button type="submit" className="btn btn-primary" disabled={busy}>
+          {mode === "login" ? "Log in" : "Create account"}
+        </button>
+      </form>
+      <p className="auth-note">
+        {mode === "login" ? (
+          <>
+            No account yet?{" "}
+            <button type="button" className="auth-toggle" onClick={() => setMode("register")}>
+              Create one
+            </button>
+          </>
+        ) : (
+          <>
+            Already have an account?{" "}
+            <button type="button" className="auth-toggle" onClick={() => setMode("login")}>
+              Log in
+            </button>
+          </>
+        )}
+      </p>
+    </section>
+  );
+}

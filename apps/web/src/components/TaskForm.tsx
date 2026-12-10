@@ -33,6 +33,7 @@ export function TaskForm({ onCreate }: TaskFormProps) {
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder="What needs doing?"
+          maxLength={200}
         />
       </div>
       <div className="field">
@@ -42,6 +43,7 @@ export function TaskForm({ onCreate }: TaskFormProps) {
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           placeholder="A little more detail"
+          maxLength={2000}
         />
       </div>
       <div className="field">
