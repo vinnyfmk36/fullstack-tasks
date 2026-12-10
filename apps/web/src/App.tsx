@@ -71,41 +71,76 @@ export function App() {
   }
 
   return (
-    <main style={{ maxWidth: "640px", margin: "0 auto", padding: "1.5rem", fontFamily: "system-ui, sans-serif" }}>
-      <h1>fullstack-tasks</h1>
-      <p>A small task manager. No login in v1 — tasks are shared with anyone who can reach the API.</p>
+    <>
+      <header className="app-header">
+        <div className="app-header-inner">
+          <h1>fullstack-tasks</h1>
+          <p>A small task manager. No login in v1 — tasks are shared with anyone who can reach the API.</p>
+        </div>
+      </header>
+      <main className="app">
+        <section className="card">
+          <h2>Add a task</h2>
+          <TaskForm onCreate={handleCreate} />
+        </section>
 
-      <h2>Add a task</h2>
-      <TaskForm onCreate={handleCreate} />
+        <section className="card">
+          <h2>Tasks</h2>
+          <div className="filters">
+            <div className="field">
+              <label htmlFor="search">Search</label>
+              <input
+                id="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search tasks"
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="status-filter">Status</label>
+              <select
+                id="status-filter"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value as TaskStatus | "")}
+              >
+                <option value="">All</option>
+                <option value="todo">To do</option>
+                <option value="in_progress">In progress</option>
+                <option value="done">Done</option>
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="priority-filter">Priority</label>
+              <select
+                id="priority-filter"
+                value={priorityFilter}
+                onChange={(e) => setPriorityFilter(e.target.value as TaskPriority | "")}
+              >
+                <option value="">All</option>
+                <option value="low">Low</option>
+                <option value="medium">Medium</option>
+                <option value="high">High</option>
+              </select>
+            </div>
+          </div>
 
-      <h2>Tasks</h2>
-      <div>
-        <label>
-          Search{" "}
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search tasks" />
-        </label>{" "}
-        <label>
-          Status{" "}
-          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as TaskStatus | "")}>
-            <option value="">All</option>
-            <option value="todo">To do</option>
-            <option value="in_progress">In progress</option>
-            <option value="done">Done</option>
-          </select>
-        </label>{" "}
-        <label>
-          Priority{" "}
-          <select value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value as TaskPriority | "")}>
-            <option value="">All</option>
-            <option value="low">Low</option>
-            <option value="medium">Medium</option>
-            <option value="high">High</option>
-          </select>
-        </label>
-      </div>
-
-      {error ? <p role="alert">{error}</p> : null}
-      {loading ? <p>Loading tasks…</p> : <TaskList tasks={tasks} onToggleDone={handleToggleDone} onStatusChange={handleStatusChange} onDelete={handleDelete} />}
-    </main>
+          {error ? (
+            <p role="alert" className="error">
+              {error}
+            </p>
+          ) : null}
+          {loading ? (
+            <p>Loading tasks…</p>
+          ) : (
+            <TaskList
+              tasks={tasks}
+              onToggleDone={handleToggleDone}
+              onStatusChange={handleStatusChange}
+              onDelete={handleDelete}
+            />
+          )}
+        </section>
+      </main>
+    </>
   );
 }

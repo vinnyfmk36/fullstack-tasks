@@ -1,17 +1,250 @@
+* {
+  box-sizing: border-box;
+}
+
 body {
   margin: 0;
-  color: #1a1a1a;
-  background: #fff;
+  color: #1f2937;
+  background: #f6f7f9;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  line-height: 1.5;
+}
+
+h1,
+h2,
+p {
+  margin-top: 0;
+}
+
+h2 {
+  font-size: 1.1rem;
+  margin-bottom: 0.75rem;
 }
 
 button,
 input,
 select {
   font: inherit;
-  margin: 0.25rem 0.25rem 0.25rem 0;
-  padding: 0.4rem 0.6rem;
 }
 
-form div {
-  margin-bottom: 0.5rem;
+/* Dark header bar */
+.app-header {
+  background: #111827;
+  color: #f9fafb;
+  padding: 1.5rem 1rem;
+}
+
+.app-header-inner {
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.app-header h1 {
+  margin-bottom: 0.25rem;
+  font-size: 1.5rem;
+}
+
+.app-header p {
+  margin-bottom: 0;
+  color: #d1d5db;
+  font-size: 0.95rem;
+}
+
+/* Centered page */
+.app {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+}
+
+.card {
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+  padding: 1.25rem;
+  margin-bottom: 1.25rem;
+}
+
+/* Stacked form fields, label above input */
+.field {
+  margin-bottom: 0.9rem;
+}
+
+.field label {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.field input,
+.field select,
+.filters input,
+.filters select {
+  display: block;
+  width: 100%;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background: #fff;
+  color: #1f2937;
+}
+
+.field input:focus,
+.field select:focus,
+.filters input:focus,
+.filters select:focus {
+  outline: 2px solid #2563eb;
+  outline-offset: 1px;
+  border-color: #2563eb;
+}
+
+/* Filters: three stacked fields on narrow screens, side by side on wider */
+.filters {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.9rem;
+  margin-bottom: 1rem;
+}
+
+@media (min-width: 560px) {
+  .filters {
+    grid-template-columns: 2fr 1fr 1fr;
+  }
+}
+
+.filters .field {
+  margin-bottom: 0;
+}
+
+/* Buttons */
+.btn {
+  padding: 0.55rem 1rem;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.btn-primary {
+  background: #2563eb;
+  color: #fff;
+}
+
+.btn-primary:hover {
+  background: #1d4ed8;
+}
+
+.btn-danger {
+  background: #f9fafb;
+  color: #374151;
+  border-color: #d1d5db;
+  padding: 0.4rem 0.75rem;
+  font-weight: 500;
+}
+
+.btn-danger:hover {
+  background: #f3f4f6;
+}
+
+.error {
+  color: #b91c1c;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  padding: 0.6rem 0.8rem;
+}
+
+/* Task list */
+.task-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.task-card {
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+  padding: 1rem 1.1rem;
+  margin-bottom: 0.75rem;
+}
+
+.task-title {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.task-title input[type="checkbox"] {
+  width: 1.1rem;
+  height: 1.1rem;
+  flex-shrink: 0;
+  accent-color: #2563eb;
+}
+
+.task-title strong {
+  font-weight: 650;
+}
+
+.task-title strong.done {
+  text-decoration: line-through;
+  color: #6b7280;
+}
+
+.task-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.7rem;
+}
+
+.task-meta select {
+  padding: 0.4rem 0.5rem;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.task-description {
+  margin: 0.6rem 0 0;
+  color: #4b5563;
+}
+
+/* Small pills / badges */
+.pill {
+  display: inline-block;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.pill-low {
+  background: #f0fdf4;
+  color: #15803d;
+  border: 1px solid #bbf7d0;
+}
+
+.pill-medium {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+}
+
+.pill-high {
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+}
+
+.empty-state {
+  color: #6b7280;
+  margin: 0;
 }
