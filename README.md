@@ -1,98 +1,141 @@
 # fullstack-tasks
 
-A small task manager I built to learn TypeScript, React and Node properly — and to show, with real code, the stack that junior fullstack jobs ask for. It is a simple app: create tasks, mark them done, filter by status and priority, edit and delete them. No login in v1.
+[![CI](https://github.com/vinnyfmk36/fullstack-tasks/actions/workflows/ci.yml/badge.svg)](https://github.com/vinnyfmk36/fullstack-tasks/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![Node](https://img.shields.io/badge/node-22-brightgreen.svg)](https://nodejs.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue.svg)](https://www.typescriptlang.org/)
 
-## What it does
+A small task manager in TypeScript, React and Node.
 
-- Create, list, update and delete tasks (title, description, status, priority)
-- Mark a task done / back to to-do
-- Filter by status (`todo`, `in_progress`, `done`) and by priority (`low`, `medium`, `high`)
-- Search tasks by title or description
-- Seed data: three example tasks on first run, so the app is not empty
+![Screenshot](docs/screenshot.png)
 
-## Who it is for
+## Why I built this
 
-For me, as practice and as a portfolio project — and for anyone who wants a tiny, readable fullstack example they can run locally in a few minutes.
+I work with Python APIs and data every day, and I wanted the same kind of project in the stack junior fullstack jobs ask for. So I built this one from scratch: React on the front, Node and Postgres on the back, and tests that run in CI.
 
-## Stack
+## Features
 
-- Frontend: React 18 + TypeScript + Vite (`apps/web`)
-- Backend: Node 22 + TypeScript + Express (`apps/api`)
-- Database: PostgreSQL 16, plain SQL migrations, no ORM (`pg` driver)
-- Tests: Vitest (+ Supertest for the API, Testing Library for the frontend)
-- CI: GitHub Actions (install, typecheck, tests)
+- Add a task in seconds, with a title, notes and priority
+- Check a task off, or move it back to todo
+- Find a task fast with search, status and priority filters
+- Change status and priority from the list, no extra page
+- Works with Postgres, or with no database at all for a quick try
 
-## How to run
-
-### Option 1 — local, no database (fastest)
-
-The API uses an in-memory store when `DATABASE_URL` is not set, so you can try the app without PostgreSQL.
+## Quick start
 
 ```bash
+git clone https://github.com/vinnyfmk36/fullstack-tasks.git
+cd fullstack-tasks
 npm install
-
-# Terminal 1 — API on http://localhost:3001
 npm run dev:api
-
-# Terminal 2 — web app on http://localhost:5173
 npm run dev:web
 ```
 
-Open http://localhost:5173. The three seed tasks appear on first run.
+Run the last two commands in two terminals. Then open http://localhost:5173. No database needed: without `DATABASE_URL` the API keeps tasks in memory and loads three starter tasks.
 
-### Option 2 — with PostgreSQL and Docker
-
-```bash
-cp apps/api/.env.example apps/api/.env
-cp apps/web/.env.example apps/web/.env
-
-docker compose up --build
-```
-
-This starts Postgres and the API on http://localhost:3001. The API creates the
-`tasks` table and inserts the three seed tasks on first startup, so there is
-no separate migration step. Then run the web app locally:
+With Docker (Postgres + API):
 
 ```bash
 docker compose up --build
 npm run dev:web
 ```
 
-Open http://localhost:5173. The web app is not in Docker yet — see "What is still missing" below.
+The web app still runs on your machine for now, not in Docker.
 
-## Tests
+## API
 
 ```bash
-npm test
+# Create a task
+curl -X POST http://localhost:3001/api/tasks \
+  -H "Content-Type: application/json" \
+  -d '{"title": "Buy milk", "priority": "high"}'
+
+# List tasks, filtered
+curl "http://localhost:3001/api/tasks?status=todo&priority=high"
 ```
 
-This runs the API tests (health check, create + list, mark done + filter, validation, 404) and the frontend tests (task list rendering, marking done, empty state). No database is needed for the tests — the API tests use the in-memory store.
+Endpoints: `GET /health`, `GET /api/tasks`, `GET /api/tasks/:id`, `POST /api/tasks`, `PATCH /api/tasks/:id`, `DELETE /api/tasks/:id`. Filters are `status` (`todo`, `in_progress`, `done`), `priority` (`low`, `medium`, `high`) and `q` for search. Bad input returns 400, unknown id returns 404.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Browser["Browser"] --> Web["React + Vite<br/>apps/web"]
+    Web -->|"fetch /api/tasks"| API["Express API<br/>apps/api"]
+    API --> Store["TaskStore"]
+    Store -->|"DATABASE_URL set"| PG[("PostgreSQL 16")]
+    Store -->|"no DATABASE_URL"| Mem["In-memory store"]
+```
+
+The frontend talks to the API over HTTP and nothing else. The API keeps all task logic behind one `TaskStore` interface, so the Postgres store and the in-memory store can be swapped without touching the routes. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full request flow.
 
 ## Project structure
 
 ```
-apps/
-  api/   Express API, plain-SQL store, migrations, tests
-  web/   React + Vite frontend
-.github/workflows/ci.yml
-docker-compose.yml
+.
+├── .github/workflows/ci.yml
+├── apps
+│   ├── api/                  # Express API, plain SQL, tests
+│   │   ├── src
+│   │   │   ├── migrations/001_create_tasks.sql
+│   │   │   ├── routes/tasks.ts
+│   │   │   ├── app.ts
+│   │   │   ├── index.ts
+│   │   │   ├── migrate.ts
+│   │   │   ├── migration.ts
+│   │   │   ├── seed.ts
+│   │   │   ├── seed-data.ts
+│   │   │   ├── store.ts
+│   │   │   ├── tasks.test.ts
+│   │   │   └── types.ts
+│   │   ├── .env.example
+│   │   ├── Dockerfile
+│   │   ├── package.json
+│   │   ├── tsconfig.json
+│   │   └── vitest.config.ts
+│   └── web/                  # React + Vite frontend
+│       ├── src
+│       │   ├── components/TaskForm.tsx
+│       │   ├── components/TaskList.tsx
+│       │   ├── App.tsx
+│       │   ├── App.test.tsx
+│       │   ├── api.ts
+│       │   ├── index.css
+│       │   ├── main.tsx
+│       │   ├── test-setup.ts
+│       │   ├── types.ts
+│       │   └── vite-env.d.ts
+│       ├── .env.example
+│       ├── index.html
+│       ├── package.json
+│       ├── tsconfig.json
+│       ├── vite.config.ts
+│       └── vitest.config.ts
+├── docs
+│   ├── ARCHITECTURE.md
+│   └── screenshot.png
+├── CONTRIBUTING.md
+├── docker-compose.yml
+├── LICENSE
+└── README.md
 ```
 
-## What I learned
+## Roadmap
 
-- How to structure a small monorepo with npm workspaces without overcomplicating it
-- How to keep the API honest about validation: empty titles and invalid status/priority values return 400 with a clear message
-- How to write SQL by hand (migrations, parameterized queries) instead of hiding behind an ORM — I already work with data and APIs in Python, and I wanted the same discipline in Node
-- That a frontend test is only useful if it tests what the user actually does: seeing a task, checking it off, seeing the empty state
-
-## What is still missing / next steps
-
-- Login — v1 has no auth on purpose; anyone who can reach the API can change the tasks
-- Deploy the web app and the API somewhere public, so there is a live demo link here
-- A screenshot of the app in this README
+- Login, so tasks are not shared with anyone who can reach the API
+- Live demo link, once the API and web app are deployed
 - Due dates and task ordering
-- Making `docker compose up` start everything, including the web app, with no manual migration step
+- Run the web app in Docker too, with `docker compose up` starting everything
+
+## Contributing
+
+```bash
+npm run typecheck
+npm test
+```
+
+Run both before you push. Found a bug or want a feature? Open an issue first and say what you want to change. Details in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).
