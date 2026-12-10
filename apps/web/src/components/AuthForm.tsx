@@ -27,7 +27,7 @@ export function AuthForm({ onAuth }: AuthFormProps) {
   }
 
   return (
-    <section className="card">
+    <section className="card auth-card">
       <h2>{mode === "login" ? "Log in" : "Create your account"}</h2>
       <p className="auth-note">
         Your tasks are private to your account. Passwords are hashed on the server, never stored as
@@ -64,7 +64,7 @@ export function AuthForm({ onAuth }: AuthFormProps) {
             {error}
           </p>
         ) : null}
-        <button type="submit" className="btn btn-primary" disabled={busy}>
+        <button type="submit" className="btn btn-primary btn-block" disabled={busy}>
           {mode === "login" ? "Log in" : "Create account"}
         </button>
       </form>

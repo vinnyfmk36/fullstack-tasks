@@ -20,6 +20,7 @@ export function NextTaskCard({ next, onStart, onMarkDone }: NextTaskCardProps) {
   const { task, reason } = next;
   return (
     <section className="card next-task-card">
+      <span className="next-task-eyebrow">Suggested next</span>
       <h2>What should I do next?</h2>
       <p className="next-task-title">{task.title}</p>
       <p className="next-task-reason">{reason}</p>

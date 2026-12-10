@@ -63,9 +63,11 @@ export function TaskForm({ onCreate }: TaskFormProps) {
           {error}
         </p>
       ) : null}
-      <button type="submit" className="btn btn-primary">
-        Add task
-      </button>
+      <div className="form-actions">
+        <button type="submit" className="btn btn-primary">
+          Add task
+        </button>
+      </div>
     </form>
   );
 }

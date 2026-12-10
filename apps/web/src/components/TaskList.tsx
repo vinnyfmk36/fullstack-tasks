@@ -10,12 +10,27 @@ interface TaskListProps {
 
 export function TaskList({ tasks, onToggleDone, onStatusChange, onDelete }: TaskListProps) {
   if (tasks.length === 0) {
-    return <p className="empty-state">No tasks yet. Add your first task above.</p>;
+    return (
+      <div className="empty-state">
+        <span className="empty-state-icon" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 20 20" fill="none">
+            <path
+              d="M4 10.5l4 4 8-9"
+              stroke="#e34432"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </span>
+        <p className="empty-state">No tasks yet. Add your first task above.</p>
+      </div>
+    );
   }
   return (
     <ul className="task-list">
       {tasks.map((task) => (
-        <li key={task.id} className="task-card">
+        <li key={task.id} className={`task-card priority-${task.priority}`}>
           <label className="task-title">
             <input
               type="checkbox"
