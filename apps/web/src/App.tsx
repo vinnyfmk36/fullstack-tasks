@@ -1,11 +1,14 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { createTask, deleteTask, fetchTasks, updateTask } from "./api";
+import { NextTaskCard } from "./components/NextTaskCard";
 import { TaskForm } from "./components/TaskForm";
 import { TaskList } from "./components/TaskList";
+import { pickNextTask } from "./nextTask";
 import type { Task, TaskPriority, TaskStatus } from "./types";
 
 export function App() {
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [allTasks, setAllTasks] = useState<Task[]>([]);
   const [statusFilter, setStatusFilter] = useState<TaskStatus | "">("");
   const [priorityFilter, setPriorityFilter] = useState<TaskPriority | "">("");
   const [search, setSearch] = useState("");
@@ -16,18 +19,24 @@ export function App() {
     setLoading(true);
     setError("");
     try {
-      const data = await fetchTasks({
-        status: statusFilter,
-        priority: priorityFilter,
-        q: search.trim() || undefined,
-      });
+      const [data, unfiltered] = await Promise.all([
+        fetchTasks({
+          status: statusFilter,
+          priority: priorityFilter,
+          q: search.trim() || undefined,
+        }),
+        fetchTasks(),
+      ]);
       setTasks(data);
+      setAllTasks(unfiltered);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load tasks.");
     } finally {
       setLoading(false);
     }
   }, [statusFilter, priorityFilter, search]);
+
+  const nextTask = useMemo(() => pickNextTask(allTasks), [allTasks]);
 
   useEffect(() => {
     void load();
@@ -70,6 +79,24 @@ export function App() {
     }
   }
 
+  async function handleStartNext(taskId: number) {
+    try {
+      await updateTask(taskId, { status: "in_progress" });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update the task.");
+    }
+  }
+
+  async function handleMarkDoneNext(taskId: number) {
+    try {
+      await updateTask(taskId, { status: "done" });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update the task.");
+    }
+  }
+
   return (
     <>
       <header className="app-header">
@@ -96,6 +123,10 @@ export function App() {
           <h2>Add a task</h2>
           <TaskForm onCreate={handleCreate} />
         </section>
+
+        {!loading && !error ? (
+          <NextTaskCard next={nextTask} onStart={handleStartNext} onMarkDone={handleMarkDoneNext} />
+        ) : null}
 
         <section className="card">
           <h2>Tasks</h2>

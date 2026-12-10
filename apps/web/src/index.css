@@ -153,6 +153,16 @@ select {
   background: #d1453b;
 }
 
+.btn-secondary {
+  background: #fff;
+  color: #25221e;
+  border-color: #eae9e8;
+}
+
+.btn-secondary:hover {
+  background: #fdf0e4;
+}
+
 .btn-danger {
   background: #fefdfc;
   color: #6f6d6a;
@@ -294,4 +304,50 @@ select {
 .empty-state {
   color: #6f6d6a;
   margin: 0;
+}
+
+/* "What should I do next?" card: the suggested task, the reason, two actions */
+.next-task-card {
+  border-color: #f5c6bf;
+}
+
+.next-task-card h2 {
+  margin-bottom: 0.5rem;
+}
+
+.next-task-title {
+  margin-bottom: 0.25rem;
+  font-size: 1.05rem;
+  font-weight: 650;
+  color: #25221e;
+}
+
+.next-task-reason {
+  margin-bottom: 0.75rem;
+  color: #6f6d6a;
+  font-size: 0.95rem;
+}
+
+.next-task-empty {
+  margin-bottom: 0;
+  color: #6f6d6a;
+}
+
+.next-task-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+}
+
+.next-task-description {
+  color: #6f6d6a;
+  font-size: 0.95rem;
+}
+
+.next-task-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
 }
