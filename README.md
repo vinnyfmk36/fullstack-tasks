@@ -13,9 +13,14 @@ A small task manager in TypeScript, React and Node.
 
 I work with Python APIs and data every day, and I wanted the same kind of project in the stack junior fullstack jobs ask for. So I built this one from scratch: React on the front, Node and Postgres on the back, and tests that run in CI.
 
+## What should I do next?
+
+I kept opening my task list and not knowing where to start, so I added a small card that answers that question. It picks one task with a simple rule: highest priority first, oldest first, and finish what you already started. It also says why it picked that task, in plain words. No machine learning here, just a rule I can explain in one sentence.
+
 ## Features
 
 - Add a task in seconds, with a title, notes and priority
+- Tells you what to do next, with the reason in plain words
 - Check a task off, or move it back to todo
 - Find a task fast with search, status and priority filters
 - Change status and priority from the list, no extra page
@@ -95,6 +100,7 @@ The frontend talks to the API over HTTP and nothing else. The API keeps all task
 │   │   └── vitest.config.ts
 │   └── web/                  # React + Vite frontend
 │       ├── src
+│       │   ├── components/NextTaskCard.tsx
 │       │   ├── components/TaskForm.tsx
 │       │   ├── components/TaskList.tsx
 │       │   ├── App.tsx
@@ -102,6 +108,8 @@ The frontend talks to the API over HTTP and nothing else. The API keeps all task
 │       │   ├── api.ts
 │       │   ├── index.css
 │       │   ├── main.tsx
+│       │   ├── nextTask.ts
+│       │   ├── nextTask.test.ts
 │       │   ├── test-setup.ts
 │       │   ├── types.ts
 │       │   └── vite-env.d.ts
@@ -135,6 +143,10 @@ npm test
 ```
 
 Run both before you push. Found a bug or want a feature? Open an issue first and say what you want to change. Details in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## About me
+
+I am Vinicius Fernandes, a developer from Rio Grande, RS, Brazil. I am looking for junior fullstack roles, remote, and I am building projects in public to show how I work. If you want to talk about this project or a role, write to me at viniciusfmk36@gmail.com or find me on LinkedIn at https://www.linkedin.com/in/viniciusfmk36/.
 
 ## License
 
