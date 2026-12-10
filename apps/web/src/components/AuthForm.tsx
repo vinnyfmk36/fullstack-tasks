@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { login, register } from "../api";
 
 interface AuthFormProps {
-  onAuth: (email: string, token: string) => void;
+  onAuth: (email: string, token: string, displayName: string | null) => void;
   onDemo: () => void;
 }
 
@@ -10,6 +10,7 @@ export function AuthForm({ onAuth, onDemo }: AuthFormProps) {
   const [mode, setMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [displayName, setDisplayName] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -18,8 +19,11 @@ export function AuthForm({ onAuth, onDemo }: AuthFormProps) {
     setError("");
     setBusy(true);
     try {
-      const result = mode === "login" ? await login(email.trim(), password) : await register(email.trim(), password);
-      onAuth(result.user.email, result.token);
+      const result =
+        mode === "login"
+          ? await login(email.trim(), password)
+          : await register(email.trim(), password, displayName.trim() || undefined);
+      onAuth(result.user.email, result.token, result.user.displayName);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not log in.");
     } finally {
@@ -47,6 +51,19 @@ export function AuthForm({ onAuth, onDemo }: AuthFormProps) {
             required
           />
         </div>
+        {mode === "register" ? (
+          <div className="field">
+            <label htmlFor="auth-display-name">Display name (optional)</label>
+            <input
+              id="auth-display-name"
+              value={displayName}
+              onChange={(e) => setDisplayName(e.target.value)}
+              placeholder="Your name"
+              autoComplete="name"
+              maxLength={100}
+            />
+          </div>
+        ) : null}
         <div className="field">
           <label htmlFor="auth-password">Password</label>
           <input

@@ -2,6 +2,8 @@ import { useState, type FormEvent, type KeyboardEvent } from "react";
 import { dueDateLabel, isDueToday, isOverdue } from "../dueDates";
 import type { RepeatRule, Task, TaskStatus } from "../types";
 import { PRIORITY_LABELS, REPEAT_LABELS, STATUS_LABELS } from "../types";
+import { DeleteButton } from "./DeleteButton";
+import { DueDateChips } from "./DueDateChips";
 
 export interface TaskEditInput {
   title: string;
@@ -18,6 +20,13 @@ interface TaskListProps {
   onEdit: (task: Task, input: TaskEditInput) => void;
   onAddSubtask: (parent: Task, title: string) => void;
   onLoadExamples: () => void;
+  onFocus: (task: Task) => void;
+  /** Completed focus sessions per task id, from localStorage. */
+  focusCounts: Record<number, number>;
+  /** True when the account has tasks at all, even if none match the filters. */
+  hasTasks: boolean;
+  /** Resets search, status, priority and date view. */
+  onClearFilters: () => void;
 }
 
 function EditTaskForm({
@@ -86,6 +95,7 @@ function EditTaskForm({
             value={dueDate}
             onChange={(e) => setDueDate(e.target.value)}
           />
+          <DueDateChips value={dueDate} onChange={setDueDate} />
         </div>
         <div className="field">
           <label htmlFor={`edit-repeat-${task.id}`}>Repeat</label>
@@ -174,6 +184,10 @@ export function TaskList({
   onEdit,
   onAddSubtask,
   onLoadExamples,
+  onFocus,
+  focusCounts,
+  hasTasks,
+  onClearFilters,
 }: TaskListProps) {
   const [editingId, setEditingId] = useState<number | null>(null);
 
@@ -191,10 +205,21 @@ export function TaskList({
             />
           </svg>
         </span>
-        <p className="empty-state">No tasks yet. Add your first task above.</p>
-        <button type="button" className="btn btn-secondary" onClick={onLoadExamples}>
-          Load example tasks
-        </button>
+        {hasTasks ? (
+          <>
+            <p className="empty-state">No tasks match these filters.</p>
+            <button type="button" className="btn btn-secondary" onClick={onClearFilters}>
+              Clear filters
+            </button>
+          </>
+        ) : (
+          <>
+            <p className="empty-state">No tasks yet. Add your first task above.</p>
+            <button type="button" className="btn btn-secondary" onClick={onLoadExamples}>
+              Load example tasks
+            </button>
+          </>
+        )}
       </div>
     );
   }
@@ -213,6 +238,7 @@ export function TaskList({
     const label = dueDateLabel(task);
     const overdue = isOverdue(task);
     const dueToday = isDueToday(task);
+    const focusCount = focusCounts[task.id] ?? 0;
     return (
       <>
         <label className="task-title">
@@ -235,6 +261,11 @@ export function TaskList({
           {task.repeat !== "none" ? (
             <span className="repeat-label">{REPEAT_LABELS[task.repeat]}</span>
           ) : null}
+          {focusCount > 0 ? (
+            <span className="focus-count" aria-label={`${focusCount} focus sessions completed for ${task.title}`}>
+              {focusCount} focus {focusCount === 1 ? "session" : "sessions"}
+            </span>
+          ) : null}
           <select
             aria-label={`Status for ${task.title}`}
             value={task.status}
@@ -246,24 +277,29 @@ export function TaskList({
               </option>
             ))}
           </select>
-          {!isSubtask ? (
-            <button
-              type="button"
-              className="btn btn-ghost"
-              onClick={() => setEditingId(task.id)}
-              aria-label={`Edit ${task.title}`}
-            >
-              Edit
-            </button>
-          ) : null}
-          <button
-            type="button"
-            className="btn btn-danger"
-            onClick={() => onDelete(task)}
-            aria-label={`Delete ${task.title}`}
-          >
-            Delete
-          </button>
+          <div className="task-actions">
+            {task.status !== "done" ? (
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => onFocus(task)}
+                aria-label={`Focus on ${task.title}`}
+              >
+                Focus
+              </button>
+            ) : null}
+            {!isSubtask ? (
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => setEditingId(task.id)}
+                aria-label={`Edit ${task.title}`}
+              >
+                Edit
+              </button>
+            ) : null}
+            <DeleteButton label={task.title} onDelete={() => onDelete(task)} />
+          </div>
         </div>
         {task.description ? <p className="task-description">{task.description}</p> : null}
       </>
