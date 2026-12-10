@@ -1,23 +1,26 @@
 import { Pool } from "pg";
 import { createApp } from "./app.js";
-import { applyMigration } from "./migration.js";
+import { applyMigrations } from "./migration.js";
 import { createStore } from "./store.js";
-import { seedTasks } from "./seed-data.js";
+import { getJwtSecret } from "./auth.js";
 
 const port = Number(process.env.PORT ?? 3001);
 
 async function main(): Promise<void> {
   if (process.env.DATABASE_URL) {
-    // Make `docker compose up` just work: create the table, then seed.
+    // Make `docker compose up` just work: create the tables first.
     const pool = new Pool({ connectionString: process.env.DATABASE_URL });
     try {
-      await applyMigration(pool);
+      await applyMigrations(pool);
     } finally {
       await pool.end();
     }
   }
+  // No auto-seed: tasks belong to an account now, so a new account starts
+  // with an empty list. Use `npm run seed` with SEED_USER_EMAIL to load
+  // the starter tasks into an existing account.
+  getJwtSecret();
   const store = createStore();
-  await store.seedIfEmpty(seedTasks);
   const app = createApp(store);
   app.listen(port, () => {
     console.log(`API listening on http://localhost:${port}`);
