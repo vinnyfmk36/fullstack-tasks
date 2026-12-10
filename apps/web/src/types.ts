@@ -1,5 +1,6 @@
 export type TaskStatus = "todo" | "in_progress" | "done";
 export type TaskPriority = "low" | "medium" | "high";
+export type RepeatRule = "none" | "daily" | "weekly" | "monthly";
 
 export interface Task {
   id: number;
@@ -7,6 +8,9 @@ export interface Task {
   description: string | null;
   status: TaskStatus;
   priority: TaskPriority;
+  dueDate: string | null;
+  parentId: number | null;
+  repeat: RepeatRule;
   createdAt: string;
   updatedAt: string;
 }
@@ -21,4 +25,11 @@ export const PRIORITY_LABELS: Record<TaskPriority, string> = {
   low: "Low",
   medium: "Medium",
   high: "High",
+};
+
+export const REPEAT_LABELS: Record<RepeatRule, string> = {
+  none: "Does not repeat",
+  daily: "Repeats daily",
+  weekly: "Repeats weekly",
+  monthly: "Repeats monthly",
 };

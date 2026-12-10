@@ -1,4 +1,4 @@
-import type { Task, TaskPriority, TaskStatus } from "./types";
+import type { RepeatRule, Task, TaskPriority, TaskStatus } from "./types";
 
 const API_URL = import.meta.env.VITE_API_URL as string | undefined ?? "http://localhost:3001";
 
@@ -67,6 +67,21 @@ export function login(email: string, password: string): Promise<AuthResponse> {
   return postAuth("/api/auth/login", email, password);
 }
 
+/** One click, no password: logs into the shared demo account (demo@fullstack-tasks.app). */
+export async function enterDemo(): Promise<AuthResponse> {
+  const res = await fetch(`${API_URL}/api/auth/demo`, { method: "POST" });
+  return handle<AuthResponse>(res);
+}
+
+/** Loads the starter tasks into the logged-in account, only when the list is empty. */
+export async function seedExampleTasks(): Promise<Task[]> {
+  const res = await fetch(`${API_URL}/api/tasks/seed`, {
+    method: "POST",
+    headers: authHeaders(),
+  });
+  return handle<Task[]>(res);
+}
+
 export async function fetchTasks(filters: TaskFilters = {}): Promise<Task[]> {
   const params = new URLSearchParams();
   if (filters.status) params.set("status", filters.status);
@@ -83,6 +98,9 @@ export async function createTask(input: {
   title: string;
   description?: string;
   priority: TaskPriority;
+  dueDate?: string | null;
+  parentId?: number | null;
+  repeat?: RepeatRule;
 }): Promise<Task> {
   const res = await fetch(`${API_URL}/api/tasks`, {
     method: "POST",
@@ -94,7 +112,14 @@ export async function createTask(input: {
 
 export async function updateTask(
   id: number,
-  input: { status?: TaskStatus; title?: string; priority?: TaskPriority },
+  input: {
+    status?: TaskStatus;
+    title?: string;
+    description?: string | null;
+    priority?: TaskPriority;
+    dueDate?: string | null;
+    repeat?: RepeatRule;
+  },
 ): Promise<Task> {
   const res = await fetch(`${API_URL}/api/tasks/${id}`, {
     method: "PATCH",

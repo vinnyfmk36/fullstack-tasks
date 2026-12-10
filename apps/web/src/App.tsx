@@ -3,36 +3,64 @@ import {
   clearAuth,
   createTask,
   deleteTask,
+  enterDemo,
   fetchTasks,
   readAuth,
   saveAuth,
+  seedExampleTasks,
   updateTask,
   type SavedAuth,
 } from "./api";
 import { AuthForm } from "./components/AuthForm";
 import { NextTaskCard } from "./components/NextTaskCard";
+import { StatsBar } from "./components/StatsBar";
 import { TaskForm } from "./components/TaskForm";
-import { TaskList } from "./components/TaskList";
+import { TaskList, type TaskEditInput } from "./components/TaskList";
+import { filterByDateView, todayString, type DateView } from "./dueDates";
 import { pickNextTask } from "./nextTask";
-import type { Task, TaskPriority, TaskStatus } from "./types";
+import { sortTasks, type SortOrder } from "./sortTasks";
+import { computeStats } from "./stats";
+import { useTheme } from "./theme";
+import type { RepeatRule, Task, TaskPriority, TaskStatus } from "./types";
+
+const DEMO_EMAIL = "demo@fullstack-tasks.app";
 
 function isAuthError(err: unknown): boolean {
   return err instanceof Error && err.message.startsWith("Please log in");
 }
 
+function isTypingTarget(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
+  if (!el || typeof el.tagName !== "string") return false;
+  // Only text-like fields count as typing: a focused checkbox or button
+  // must not swallow shortcuts like "n" or "/".
+  if (el.tagName === "TEXTAREA" || el.tagName === "SELECT") return true;
+  if (el.tagName === "INPUT") {
+    const type = (el as HTMLInputElement).type;
+    return ["text", "password", "email", "search", "tel", "url", "number", "date"].includes(type);
+  }
+  return el.isContentEditable;
+}
+
 export function App() {
+  const { theme, toggleTheme } = useTheme();
   const [auth, setAuth] = useState<SavedAuth | null>(() => readAuth());
   const [tasks, setTasks] = useState<Task[]>([]);
-  const [allTasks, setAllTasks] = useState<Task[]>([]);
   const [statusFilter, setStatusFilter] = useState<TaskStatus | "">("");
   const [priorityFilter, setPriorityFilter] = useState<TaskPriority | "">("");
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [dateView, setDateView] = useState<DateView>("all");
+  const [sortOrder, setSortOrder] = useState<SortOrder>("priority");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [demoBusy, setDemoBusy] = useState(false);
 
-  // Wait for the user to stop typing before searching, so one keystroke
-  // does not fire two API calls (filtered list + unfiltered list).
+  const isDemo = auth?.email === DEMO_EMAIL;
+  const today = todayString();
+
+  // Wait for the user to stop typing before filtering, so one keystroke
+  // does not re-filter the whole list.
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search), 300);
     return () => clearTimeout(timer);
@@ -43,16 +71,10 @@ export function App() {
     setLoading(true);
     setError("");
     try {
-      const [data, unfiltered] = await Promise.all([
-        fetchTasks({
-          status: statusFilter,
-          priority: priorityFilter,
-          q: debouncedSearch.trim() || undefined,
-        }),
-        fetchTasks(),
-      ]);
+      // One fetch, all tasks: filtering, date views and sorting all happen
+      // in the browser, so subtasks always stay next to their parent.
+      const data = await fetchTasks();
       setTasks(data);
-      setAllTasks(unfiltered);
     } catch (err) {
       if (isAuthError(err)) {
         clearAuth();
@@ -63,28 +85,89 @@ export function App() {
     } finally {
       setLoading(false);
     }
-  }, [auth, statusFilter, priorityFilter, debouncedSearch]);
+  }, [auth]);
 
-  const nextTask = useMemo(() => pickNextTask(allTasks), [allTasks]);
+  const nextTask = useMemo(() => pickNextTask(tasks), [tasks]);
+  const stats = useMemo(() => computeStats(tasks, today), [tasks, today]);
+
+  // Visible tasks: search + status + priority + date view, then sorted.
+  const visibleTasks = useMemo(() => {
+    const q = debouncedSearch.trim().toLowerCase();
+    const filtered = tasks.filter((task) => {
+      if (statusFilter && task.status !== statusFilter) return false;
+      if (priorityFilter && task.priority !== priorityFilter) return false;
+      if (
+        q &&
+        !task.title.toLowerCase().includes(q) &&
+        !(task.description ?? "").toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+      return true;
+    });
+    return sortTasks(filterByDateView(filtered, dateView, today), sortOrder);
+  }, [tasks, statusFilter, priorityFilter, debouncedSearch, dateView, sortOrder, today]);
+
+  const doneCount = tasks.filter((t) => t.status === "done").length;
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Keyboard shortcuts: n = new task, / = search, d = dark mode.
+  // They do nothing while typing in a field, so they never hijack input.
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent): void {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (isTypingTarget(event.target)) return;
+      if (!auth) return;
+      if (event.key === "n") {
+        event.preventDefault();
+        document.getElementById("new-title")?.focus();
+      } else if (event.key === "/") {
+        event.preventDefault();
+        document.getElementById("search")?.focus();
+      } else if (event.key === "d") {
+        event.preventDefault();
+        toggleTheme();
+      }
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [auth, toggleTheme]);
 
   function handleAuth(email: string, token: string) {
     saveAuth(token, email);
     setAuth({ token, email });
   }
 
+  async function handleDemo() {
+    setError("");
+    setDemoBusy(true);
+    try {
+      const result = await enterDemo();
+      handleAuth(result.user.email, result.token);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not open the demo.");
+    } finally {
+      setDemoBusy(false);
+    }
+  }
+
   function handleLogout() {
     clearAuth();
     setAuth(null);
     setTasks([]);
-    setAllTasks([]);
     setError("");
   }
 
-  async function handleCreate(input: { title: string; description: string; priority: TaskPriority }) {
+  async function handleCreate(input: {
+    title: string;
+    description: string;
+    priority: TaskPriority;
+    dueDate: string | null;
+    repeat: RepeatRule;
+  }) {
     try {
       await createTask(input);
       await load();
@@ -121,6 +204,49 @@ export function App() {
     }
   }
 
+  async function handleEdit(task: Task, input: TaskEditInput) {
+    try {
+      await updateTask(task.id, {
+        title: input.title,
+        description: input.description,
+        dueDate: input.dueDate,
+        repeat: input.repeat,
+      });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update the task.");
+    }
+  }
+
+  async function handleAddSubtask(parent: Task, title: string) {
+    try {
+      await createTask({ title, priority: parent.priority, parentId: parent.id });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not add the subtask.");
+    }
+  }
+
+  async function handleLoadExamples() {
+    try {
+      await seedExampleTasks();
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load example tasks.");
+    }
+  }
+
+  async function handleClearCompleted() {
+    try {
+      await Promise.all(
+        tasks.filter((t) => t.status === "done").map((t) => deleteTask(t.id)),
+      );
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not clear completed tasks.");
+    }
+  }
+
   async function handleStartNext(taskId: number) {
     try {
       await updateTask(taskId, { status: "in_progress" });
@@ -138,6 +264,13 @@ export function App() {
       setError(err instanceof Error ? err.message : "Could not update the task.");
     }
   }
+
+  const dateViews: { id: DateView; label: string }[] = [
+    { id: "all", label: "All" },
+    { id: "today", label: "Today" },
+    { id: "week", label: "Next 7 days" },
+    { id: "overdue", label: "Overdue" },
+  ];
 
   return (
     <>
@@ -162,14 +295,48 @@ export function App() {
                 : "A small task manager. Log in to see your tasks."}
             </p>
           </div>
-          {auth ? (
-            <div className="app-header-actions">
-              <span className="app-header-email">{auth.email}</span>
-              <button type="button" className="btn btn-secondary" onClick={handleLogout}>
-                Log out
-              </button>
-            </div>
-          ) : null}
+          <div className="app-header-actions">
+            <button
+              type="button"
+              className="btn btn-secondary theme-toggle"
+              onClick={toggleTheme}
+              aria-label={`Switch to ${theme === "light" ? "dark" : "light"} mode`}
+              aria-pressed={theme === "dark"}
+            >
+              {theme === "light" ? (
+                <>
+                  <svg width="15" height="15" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <path
+                      d="M10 2a8 8 0 1 0 8 8A6.5 6.5 0 0 1 10 2Z"
+                      fill="currentColor"
+                    />
+                  </svg>
+                  Dark mode
+                </>
+              ) : (
+                <>
+                  <svg width="15" height="15" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <circle cx="10" cy="10" r="4" fill="currentColor" />
+                    <path
+                      d="M10 1v2M10 17v2M1 10h2M17 10h2M3 3l1.5 1.5M15.5 15.5L17 17M17 3l-1.5 1.5M4.5 15.5L3 17"
+                      stroke="currentColor"
+                      strokeWidth="1.6"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                  Light mode
+                </>
+              )}
+            </button>
+            {auth ? (
+              <>
+                <span className="app-header-email">{auth.email}</span>
+                <button type="button" className="btn btn-secondary" onClick={handleLogout}>
+                  Log out
+                </button>
+              </>
+            ) : null}
+          </div>
         </div>
       </header>
       <main className="app">
@@ -210,21 +377,54 @@ export function App() {
                 </span>
               </div>
             </div>
-            <AuthForm onAuth={handleAuth} />
+            {demoBusy ? <p>Opening the demo…</p> : null}
+            {error ? (
+              <p role="alert" className="error">
+                {error}
+              </p>
+            ) : null}
+            <AuthForm onAuth={handleAuth} onDemo={handleDemo} />
           </div>
         ) : (
           <>
+            {isDemo ? (
+              <p role="status" className="demo-banner">
+                You are browsing the shared demo account — anything you change here is visible to
+                everyone. Create your own account to keep tasks private.
+              </p>
+            ) : null}
+
             <section className="card">
               <h2>Add a task</h2>
               <TaskForm onCreate={handleCreate} />
             </section>
 
             {!loading && !error ? (
-              <NextTaskCard next={nextTask} onStart={handleStartNext} onMarkDone={handleMarkDoneNext} />
+              <>
+                <StatsBar stats={stats} />
+                <NextTaskCard next={nextTask} onStart={handleStartNext} onMarkDone={handleMarkDoneNext} />
+              </>
             ) : null}
 
             <section className="card">
               <h2>Tasks</h2>
+              <div
+                className="date-views"
+                role="group"
+                aria-label="Filter tasks by date"
+              >
+                {dateViews.map((view) => (
+                  <button
+                    key={view.id}
+                    type="button"
+                    className={`date-view-btn${dateView === view.id ? " active" : ""}`}
+                    aria-pressed={dateView === view.id}
+                    onClick={() => setDateView(view.id)}
+                  >
+                    {view.label}
+                  </button>
+                ))}
+              </div>
               <div className="filters">
                 <div className="field">
                   <label htmlFor="search">Search</label>
@@ -232,7 +432,7 @@ export function App() {
                     id="search"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Search tasks"
+                    placeholder="Search tasks ( / )"
                   />
                 </div>
                 <div className="field">
@@ -261,7 +461,27 @@ export function App() {
                     <option value="high">High</option>
                   </select>
                 </div>
+                <div className="field">
+                  <label htmlFor="sort-order">Sort by</label>
+                  <select
+                    id="sort-order"
+                    value={sortOrder}
+                    onChange={(e) => setSortOrder(e.target.value as SortOrder)}
+                  >
+                    <option value="priority">Priority</option>
+                    <option value="dueDate">Due date</option>
+                    <option value="newest">Newest first</option>
+                  </select>
+                </div>
               </div>
+
+              {doneCount > 0 ? (
+                <div className="list-actions">
+                  <button type="button" className="btn btn-secondary" onClick={handleClearCompleted}>
+                    Clear completed ({doneCount})
+                  </button>
+                </div>
+              ) : null}
 
               {error ? (
                 <p role="alert" className="error">
@@ -272,10 +492,13 @@ export function App() {
                 <p>Loading tasks…</p>
               ) : (
                 <TaskList
-                  tasks={tasks}
+                  tasks={visibleTasks}
                   onToggleDone={handleToggleDone}
                   onStatusChange={handleStatusChange}
                   onDelete={handleDelete}
+                  onEdit={handleEdit}
+                  onAddSubtask={handleAddSubtask}
+                  onLoadExamples={handleLoadExamples}
                 />
               )}
             </section>
@@ -284,6 +507,12 @@ export function App() {
       </main>
       <footer className="app-footer">
         <p>fullstack-tasks — React, Node &amp; PostgreSQL. Your tasks are private to your account.</p>
+        {auth ? (
+          <p className="shortcuts-hint">
+            Shortcuts: <kbd>N</kbd> new task · <kbd>/</kbd> search · <kbd>D</kbd> dark mode ·{" "}
+            <kbd>Esc</kbd> cancel editing
+          </p>
+        ) : null}
       </footer>
     </>
   );

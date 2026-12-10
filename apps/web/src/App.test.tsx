@@ -1,7 +1,15 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { StatsBar } from "./components/StatsBar";
 import { TaskList } from "./components/TaskList";
+import { computeStats } from "./stats";
 import type { Task } from "./types";
+
+function yesterday(): string {
+  const date = new Date();
+  date.setDate(date.getDate() - 1);
+  return date.toISOString().slice(0, 10);
+}
 
 const tasks: Task[] = [
   {
@@ -10,6 +18,9 @@ const tasks: Task[] = [
     description: "Go through the official tutorial.",
     status: "todo",
     priority: "high",
+    dueDate: yesterday(),
+    parentId: null,
+    repeat: "none",
     createdAt: "2026-12-10T00:00:00.000Z",
     updatedAt: "2026-12-10T00:00:00.000Z",
   },
@@ -19,16 +30,42 @@ const tasks: Task[] = [
     description: null,
     status: "done",
     priority: "medium",
+    dueDate: null,
+    parentId: null,
+    repeat: "none",
+    createdAt: "2026-12-10T00:00:00.000Z",
+    updatedAt: "2026-12-10T00:00:00.000Z",
+  },
+  {
+    id: 3,
+    title: "Read the docs",
+    description: null,
+    status: "todo",
+    priority: "low",
+    dueDate: null,
+    parentId: 1,
+    repeat: "none",
     createdAt: "2026-12-10T00:00:00.000Z",
     updatedAt: "2026-12-10T00:00:00.000Z",
   },
 ];
 
+function renderList(list: Task[] = tasks) {
+  const handlers = {
+    onToggleDone: vi.fn(),
+    onStatusChange: vi.fn(),
+    onDelete: vi.fn(),
+    onEdit: vi.fn(),
+    onAddSubtask: vi.fn(),
+    onLoadExamples: vi.fn(),
+  };
+  render(<TaskList tasks={list} {...handlers} />);
+  return handlers;
+}
+
 describe("TaskList", () => {
   it("shows each task with its priority and status", () => {
-    render(
-      <TaskList tasks={tasks} onToggleDone={vi.fn()} onStatusChange={vi.fn()} onDelete={vi.fn()} />,
-    );
+    renderList();
     expect(screen.getByText("Learn React")).toBeInTheDocument();
     expect(screen.getByText("Ship v1")).toBeInTheDocument();
     expect(screen.getByText("High priority")).toBeInTheDocument();
@@ -36,19 +73,64 @@ describe("TaskList", () => {
   });
 
   it("calls onToggleDone when the checkbox is clicked", () => {
-    const onToggleDone = vi.fn();
-    render(
-      <TaskList tasks={tasks} onToggleDone={onToggleDone} onStatusChange={vi.fn()} onDelete={vi.fn()} />,
-    );
+    const { onToggleDone } = renderList();
     const checkboxes = screen.getAllByRole("checkbox");
     fireEvent.click(checkboxes[0]);
     expect(onToggleDone).toHaveBeenCalledWith(tasks[0]);
   });
 
-  it("shows an empty state when there are no tasks", () => {
-    render(
-      <TaskList tasks={[]} onToggleDone={vi.fn()} onStatusChange={vi.fn()} onDelete={vi.fn()} />,
-    );
+  it("shows an empty state with a button to load example tasks", () => {
+    const { onLoadExamples } = renderList([]);
     expect(screen.getByText("No tasks yet. Add your first task above.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Load example tasks" }));
+    expect(onLoadExamples).toHaveBeenCalled();
+  });
+
+  it("flags an overdue task and shows its due label", () => {
+    renderList();
+    expect(screen.getByText("Overdue by 1 day")).toBeInTheDocument();
+  });
+
+  it("nests subtasks under their parent with a progress count", () => {
+    renderList();
+    expect(screen.getByText("Read the docs")).toBeInTheDocument();
+    expect(screen.getByText("0 of 1 subtasks done")).toBeInTheDocument();
+  });
+
+  it("opens the edit form and saves the new title", () => {
+    const { onEdit } = renderList();
+    fireEvent.click(screen.getByRole("button", { name: "Edit Learn React" }));
+    const titleInput = screen.getByLabelText("Title") as HTMLInputElement;
+    fireEvent.change(titleInput, { target: { value: "Learn React well" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(onEdit).toHaveBeenCalledWith(
+      tasks[0],
+      expect.objectContaining({ title: "Learn React well" }),
+    );
+  });
+
+  it("cancels editing with Escape", () => {
+    const { onEdit } = renderList();
+    fireEvent.click(screen.getByRole("button", { name: "Edit Learn React" }));
+    fireEvent.keyDown(screen.getByLabelText("Title"), { key: "Escape" });
+    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+    expect(onEdit).not.toHaveBeenCalled();
+  });
+
+  it("adds a subtask from the parent card", () => {
+    const { onAddSubtask } = renderList();
+    fireEvent.click(screen.getByRole("button", { name: "Add a subtask to Learn React" }));
+    const input = screen.getByLabelText("Subtask for Learn React") as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "Watch the intro video" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(onAddSubtask).toHaveBeenCalledWith(tasks[0], "Watch the intro video");
+  });
+});
+
+describe("StatsBar", () => {
+  it("shows totals and the completion percent", () => {
+    render(<StatsBar stats={computeStats(tasks, "2026-12-10")} />);
+    expect(screen.getByText("33% done — 1 of 3 tasks finished.")).toBeInTheDocument();
+    expect(screen.getByLabelText("33% of tasks done")).toBeInTheDocument();
   });
 });
