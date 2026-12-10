@@ -30,6 +30,8 @@ export const DEMO_EMAIL = "demo@fullstack-tasks.app";
  * Five example tasks for the demo account, with due dates relative to today
  * so the demo always shows one overdue, one due today, one in progress and
  * one already done. Built by a function (not a constant) for that reason.
+ * Deliberately generic: the demo is public, so nothing in it may reveal
+ * anything about the owner.
  */
 export function demoTasks(now = new Date()): TaskInput[] {
   const day = (offset: number): string => {
@@ -39,8 +41,8 @@ export function demoTasks(now = new Date()): TaskInput[] {
   };
   return [
     {
-      title: "Reply to the recruiter from Harmony",
-      description: "They asked for a quick intro call this week — confirm a time.",
+      title: "Plan the weekly grocery run",
+      description: "Check the fridge first, then make the list for Saturday.",
       status: "in_progress",
       priority: "high",
       dueDate: day(0),
@@ -53,22 +55,22 @@ export function demoTasks(now = new Date()): TaskInput[] {
       dueDate: day(-1),
     },
     {
-      title: "Prepare the English interview pitch",
-      description: "Practice the one-minute version out loud, twice.",
+      title: "Book the dentist appointment",
+      description: "Call in the morning — the last checkup was six months ago.",
       status: "todo",
       priority: "medium",
       dueDate: day(1),
     },
     {
-      title: "Review the pull request from the study group",
-      description: "Small change, mostly tests. Leave a comment either way.",
+      title: "Read chapter 4 of the TypeScript book",
+      description: "Generics, with the exercises at the end of the chapter.",
       status: "todo",
       priority: "low",
       dueDate: day(3),
     },
     {
-      title: "Set up the project board",
-      description: "Columns for todo, in progress and done.",
+      title: "Water the plants",
+      description: "Balcony and kitchen window, a little for each.",
       status: "done",
       priority: "medium",
       dueDate: day(-2),

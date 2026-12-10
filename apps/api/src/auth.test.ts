@@ -18,7 +18,7 @@ describe("auth", () => {
       .send({ email: "ana@example.com", password: "password123" });
     expect(res.status).toBe(201);
     expect(typeof res.body.token).toBe("string");
-    expect(res.body.user).toEqual({ id: 1, email: "ana@example.com" });
+    expect(res.body.user).toEqual({ id: 1, email: "ana@example.com", displayName: null });
     expect(res.body.passwordHash).toBeUndefined();
     expect(res.body.user.password).toBeUndefined();
   });
@@ -72,5 +72,61 @@ describe("auth", () => {
       .send({ email: "nobody@example.com", password: "password123" });
     expect(unknown.status).toBe(401);
     expect(unknown.body.error).toBe("Email or password is incorrect.");
+  });
+
+  it("saves an optional display name on register and returns it on login", async () => {
+    const app = freshApp();
+    const res = await request(app)
+      .post("/api/auth/register")
+      .send({ email: "ana@example.com", password: "password123", displayName: "Ana" });
+    expect(res.status).toBe(201);
+    expect(res.body.user.displayName).toBe("Ana");
+
+    const login = await request(app)
+      .post("/api/auth/login")
+      .send({ email: "ana@example.com", password: "password123" });
+    expect(login.body.user.displayName).toBe("Ana");
+  });
+
+  it("rejects a display name over 100 characters", async () => {
+    const app = freshApp();
+    const res = await request(app)
+      .post("/api/auth/register")
+      .send({ email: "ana@example.com", password: "password123", displayName: "A".repeat(101) });
+    expect(res.status).toBe(400);
+  });
+
+  it("lets the logged-in user read and change their display name", async () => {
+    const app = freshApp();
+    const registered = await request(app)
+      .post("/api/auth/register")
+      .send({ email: "ana@example.com", password: "password123" });
+    const token = registered.body.token as string;
+
+    const me = await request(app)
+      .get("/api/auth/me")
+      .set({ Authorization: `Bearer ${token}` });
+    expect(me.status).toBe(200);
+    expect(me.body).toEqual({ id: 1, email: "ana@example.com", displayName: null });
+
+    const updated = await request(app)
+      .patch("/api/auth/me")
+      .set({ Authorization: `Bearer ${token}` })
+      .send({ displayName: "  Ana Souza  " });
+    expect(updated.status).toBe(200);
+    expect(updated.body.displayName).toBe("Ana Souza");
+
+    const cleared = await request(app)
+      .patch("/api/auth/me")
+      .set({ Authorization: `Bearer ${token}` })
+      .send({ displayName: "" });
+    expect(cleared.status).toBe(200);
+    expect(cleared.body.displayName).toBeNull();
+  });
+
+  it("rejects profile reads and updates without a token", async () => {
+    const app = freshApp();
+    expect((await request(app).get("/api/auth/me")).status).toBe(401);
+    expect((await request(app).patch("/api/auth/me").send({ displayName: "Ana" })).status).toBe(401);
   });
 });

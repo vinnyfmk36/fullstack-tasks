@@ -321,4 +321,103 @@ describe("fullstack-tasks API", () => {
       .send({ title: "Bad repeat", repeat: "hourly" });
     expect(res.status).toBe(400);
   });
+
+  it("records completedAt when a task is marked done and clears it when undone", async () => {
+    const { app, token } = await authedApp();
+    const created = await request(app)
+      .post("/api/tasks")
+      .set(auth(token))
+      .send({ title: "Finish me" });
+    expect(created.body.completedAt).toBeNull();
+
+    const done = await request(app)
+      .patch(`/api/tasks/${created.body.id as number}`)
+      .set(auth(token))
+      .send({ status: "done" });
+    expect(done.body.status).toBe("done");
+    expect(typeof done.body.completedAt).toBe("string");
+
+    const undone = await request(app)
+      .patch(`/api/tasks/${created.body.id as number}`)
+      .set(auth(token))
+      .send({ status: "todo" });
+    expect(undone.body.status).toBe("todo");
+    expect(undone.body.completedAt).toBeNull();
+  });
+
+  it("returns per-day completions and the streak from /api/tasks/stats", async () => {
+    const { app, token } = await authedApp();
+    const one = await request(app).post("/api/tasks").set(auth(token)).send({ title: "One" });
+    const two = await request(app).post("/api/tasks").set(auth(token)).send({ title: "Two" });
+    await request(app)
+      .patch(`/api/tasks/${one.body.id as number}`)
+      .set(auth(token))
+      .send({ status: "done" });
+    await request(app)
+      .patch(`/api/tasks/${two.body.id as number}`)
+      .set(auth(token))
+      .send({ status: "done" });
+
+    const stats = await request(app).get("/api/tasks/stats").set(auth(token));
+    expect(stats.status).toBe(200);
+    expect(stats.body.days).toHaveLength(14);
+    const today = new Date().toISOString().slice(0, 10);
+    expect(stats.body.days.find((d: { date: string }) => d.date === today)?.completed).toBe(2);
+    expect(stats.body.streak).toBe(1);
+    expect(stats.body.totalCompleted).toBe(2);
+
+    // ?days is clamped to 1..90.
+    const short = await request(app).get("/api/tasks/stats?days=3").set(auth(token));
+    expect(short.body.days).toHaveLength(3);
+  });
+
+  it("moves a deleted task to the trash, restores it, then deletes it forever", async () => {
+    const { app, token } = await authedApp();
+    const parent = await request(app)
+      .post("/api/tasks")
+      .set(auth(token))
+      .send({ title: "Parent" });
+    const parentId = parent.body.id as number;
+    await request(app)
+      .post("/api/tasks")
+      .set(auth(token))
+      .send({ title: "Child", parentId });
+
+    const deleted = await request(app).delete(`/api/tasks/${parentId}`).set(auth(token));
+    expect(deleted.status).toBe(204);
+
+    // Gone from the list and from direct reads, but present in the trash.
+    const listed = await request(app).get("/api/tasks").set(auth(token));
+    expect(listed.body).toHaveLength(0);
+    expect((await request(app).get(`/api/tasks/${parentId}`).set(auth(token))).status).toBe(404);
+    const trash = await request(app).get("/api/tasks/trash").set(auth(token));
+    expect(trash.status).toBe(200);
+    expect(trash.body).toHaveLength(2);
+    expect(trash.body[0].deletedAt).not.toBeNull();
+
+    // Restore brings the parent and its subtask back, with the same ids.
+    const restored = await request(app).post(`/api/tasks/${parentId}/restore`).set(auth(token));
+    expect(restored.status).toBe(200);
+    expect(restored.body.id).toBe(parentId);
+    const back = await request(app).get("/api/tasks").set(auth(token));
+    expect(back.body).toHaveLength(2);
+    expect((await request(app).get("/api/tasks/trash").set(auth(token))).body).toHaveLength(0);
+
+    // Delete again, then delete forever: nothing comes back.
+    await request(app).delete(`/api/tasks/${parentId}`).set(auth(token));
+    const purged = await request(app).delete(`/api/tasks/${parentId}/permanent`).set(auth(token));
+    expect(purged.status).toBe(204);
+    expect((await request(app).get("/api/tasks/trash").set(auth(token))).body).toHaveLength(0);
+    expect(
+      (await request(app).post(`/api/tasks/${parentId}/restore`).set(auth(token))).status,
+    ).toBe(404);
+  });
+
+  it("returns 404 when restoring or purging a task that is not in the trash", async () => {
+    const { app, token } = await authedApp();
+    const created = await request(app).post("/api/tasks").set(auth(token)).send({ title: "Live" });
+    const id = created.body.id as number;
+    expect((await request(app).post(`/api/tasks/${id}/restore`).set(auth(token))).status).toBe(404);
+    expect((await request(app).delete(`/api/tasks/${id}/permanent`).set(auth(token))).status).toBe(404);
+  });
 });

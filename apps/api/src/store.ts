@@ -1,5 +1,12 @@
 import { Pool } from "pg";
+import {
+  buildDaySeries,
+  computeStreak,
+  type ProductivityStats,
+} from "./productivity.js";
 import type { RepeatRule, Task, TaskInput, TaskPriority, TaskStatus } from "./types.js";
+
+export type { ProductivityStats } from "./productivity.js";
 
 export interface TaskFilters {
   status?: TaskStatus;
@@ -16,8 +23,20 @@ export interface TaskStore {
   get(userId: number, id: number): Promise<Task | null>;
   create(userId: number, input: TaskInput): Promise<Task>;
   update(userId: number, id: number, input: Partial<TaskInput>): Promise<Task | null>;
+  /**
+   * Moves a task to the trash (sets deleted_at, with its subtasks).
+   * The row stays in the database until purge() deletes it for good.
+   */
   remove(userId: number, id: number): Promise<boolean>;
+  /** Brings a trashed task (and its subtasks) back to the list. */
+  restore(userId: number, id: number): Promise<boolean>;
+  /** Deletes a trashed task (and its subtasks) permanently. */
+  purge(userId: number, id: number): Promise<boolean>;
+  /** Trashed tasks, newest first. */
+  listTrash(userId: number): Promise<Task[]>;
   seedIfEmpty(userId: number, tasks: TaskInput[]): Promise<void>;
+  /** Per-day completions for the last `days` days, plus the current streak. */
+  stats(userId: number, days: number): Promise<ProductivityStats>;
 }
 
 /** In-memory store used when DATABASE_URL is not set (local dev and tests). */
@@ -27,7 +46,7 @@ export class MemoryTaskStore implements TaskStore {
 
   async list(userId: number, filters: TaskFilters): Promise<Task[]> {
     return this.tasks
-      .filter((t) => t.userId === userId)
+      .filter((t) => t.userId === userId && t.deletedAt === null)
       .filter((t) => !filters.status || t.status === filters.status)
       .filter((t) => !filters.priority || t.priority === filters.priority)
       .filter(
@@ -41,7 +60,7 @@ export class MemoryTaskStore implements TaskStore {
   }
 
   async get(userId: number, id: number): Promise<Task | null> {
-    const task = this.tasks.find((t) => t.userId === userId && t.id === id);
+    const task = this.tasks.find((t) => t.userId === userId && t.id === id && t.deletedAt === null);
     return task ? stripOwner(task) : null;
   }
 
@@ -59,14 +78,18 @@ export class MemoryTaskStore implements TaskStore {
       repeat: input.repeat ?? "none",
       createdAt: now,
       updatedAt: now,
+      // A task created already done counts as completed now.
+      completedAt: input.status === "done" ? now : null,
+      deletedAt: null,
     };
     this.tasks.push(task);
     return stripOwner(task);
   }
 
   async update(userId: number, id: number, input: Partial<TaskInput>): Promise<Task | null> {
-    const task = this.tasks.find((t) => t.userId === userId && t.id === id);
+    const task = this.tasks.find((t) => t.userId === userId && t.id === id && t.deletedAt === null);
     if (!task) return null;
+    const wasDone = task.status === "done";
     if (input.title !== undefined) task.title = input.title;
     if (input.description !== undefined) task.description = input.description;
     if (input.status !== undefined) task.status = input.status;
@@ -74,32 +97,82 @@ export class MemoryTaskStore implements TaskStore {
     if (input.dueDate !== undefined) task.dueDate = input.dueDate;
     if (input.parentId !== undefined) task.parentId = input.parentId;
     if (input.repeat !== undefined) task.repeat = input.repeat;
+    // completed_at follows the status: set when the task becomes done,
+    // cleared when it leaves done, untouched on any other edit.
+    if (task.status === "done" && !wasDone) {
+      task.completedAt = new Date().toISOString();
+    } else if (task.status !== "done" && wasDone) {
+      task.completedAt = null;
+    }
     task.updatedAt = new Date().toISOString();
     return stripOwner(task);
   }
 
   async remove(userId: number, id: number): Promise<boolean> {
-    const before = this.tasks.length;
-    // Deleting a parent also deletes its subtasks, like the database does.
-    const ids = new Set([id]);
-    let grew = true;
-    while (grew) {
-      grew = false;
-      for (const t of this.tasks) {
-        if (t.parentId !== null && ids.has(t.parentId) && !ids.has(t.id)) {
-          ids.add(t.id);
-          grew = true;
-        }
-      }
+    const task = this.tasks.find((t) => t.userId === userId && t.id === id && t.deletedAt === null);
+    if (!task) return false;
+    // Moving a parent to the trash moves its subtasks with it.
+    const now = new Date().toISOString();
+    for (const t of this.subtree(userId, id)) t.deletedAt = now;
+    return true;
+  }
+
+  async restore(userId: number, id: number): Promise<boolean> {
+    const task = this.tasks.find((t) => t.userId === userId && t.id === id && t.deletedAt !== null);
+    if (!task) return false;
+    // Restoring a subtask also restores its parent, so it never comes
+    // back orphaned; restoring a parent restores its subtasks.
+    const ids = new Set(this.subtree(userId, id).map((t) => t.id));
+    if (task.parentId !== null) ids.add(task.parentId);
+    for (const t of this.tasks) {
+      if (t.userId === userId && ids.has(t.id)) t.deletedAt = null;
     }
+    return true;
+  }
+
+  async purge(userId: number, id: number): Promise<boolean> {
+    const task = this.tasks.find((t) => t.userId === userId && t.id === id && t.deletedAt !== null);
+    if (!task) return false;
+    const ids = new Set(this.subtree(userId, id).map((t) => t.id));
     this.tasks = this.tasks.filter((t) => !(t.userId === userId && ids.has(t.id)));
-    return this.tasks.length < before;
+    return true;
+  }
+
+  async listTrash(userId: number): Promise<Task[]> {
+    return this.tasks
+      .filter((t) => t.userId === userId && t.deletedAt !== null)
+      .sort((a, b) => (b.deletedAt as string).localeCompare(a.deletedAt as string))
+      .map(stripOwner);
+  }
+
+  /** A task plus its subtasks (one level), for trash/restore/purge. */
+  private subtree(userId: number, rootId: number): (Task & { userId: number })[] {
+    return this.tasks.filter(
+      (t) => t.userId === userId && (t.id === rootId || t.parentId === rootId),
+    );
   }
 
   async seedIfEmpty(userId: number, tasks: TaskInput[]): Promise<void> {
-    if (this.tasks.filter((t) => t.userId === userId).length === 0) {
+    if (this.tasks.filter((t) => t.userId === userId && t.deletedAt === null).length === 0) {
       for (const t of tasks) await this.create(userId, t);
     }
+  }
+
+  async stats(userId: number, days: number): Promise<ProductivityStats> {
+    const mine = this.tasks.filter(
+      (t) => t.userId === userId && t.completedAt !== null && t.deletedAt === null,
+    );
+    const counts = new Map<string, number>();
+    for (const t of mine) {
+      const date = (t.completedAt as string).slice(0, 10);
+      counts.set(date, (counts.get(date) ?? 0) + 1);
+    }
+    const today = new Date().toISOString().slice(0, 10);
+    return {
+      days: buildDaySeries(counts, days, today),
+      streak: computeStreak([...counts.keys()], today),
+      totalCompleted: mine.length,
+    };
   }
 }
 
@@ -112,6 +185,11 @@ function rowToTask(row: Record<string, unknown>): Task {
   // pg returns DATE columns as Date objects (midnight UTC); keep only the date part.
   const due = row.due_date as Date | string | null;
   const dueDate = due instanceof Date ? due.toISOString().slice(0, 10) : (due ?? null);
+  const completed = row.completed_at as Date | string | null;
+  const completedAt =
+    completed instanceof Date ? completed.toISOString() : (completed ?? null);
+  const deleted = row.deleted_at as Date | string | null;
+  const deletedAt = deleted instanceof Date ? deleted.toISOString() : (deleted ?? null);
   return {
     id: row.id as number,
     title: row.title as string,
@@ -123,18 +201,20 @@ function rowToTask(row: Record<string, unknown>): Task {
     repeat: (row.repeat as RepeatRule) ?? "none",
     createdAt: (row.created_at as Date).toISOString(),
     updatedAt: (row.updated_at as Date).toISOString(),
+    completedAt,
+    deletedAt,
   };
 }
 
 const TASK_COLUMNS =
-  "id, title, description, status, priority, due_date, parent_id, repeat, created_at, updated_at";
+  "id, title, description, status, priority, due_date, parent_id, repeat, created_at, updated_at, completed_at, deleted_at";
 
 /** PostgreSQL store. Plain SQL, no ORM. Tables are created by migrations 001 and 002. */
 export class PgTaskStore implements TaskStore {
   constructor(private pool: Pool) {}
 
   async list(userId: number, filters: TaskFilters): Promise<Task[]> {
-    const conditions: string[] = ["user_id = $1"];
+    const conditions: string[] = ["user_id = $1", "deleted_at IS NULL"];
     const values: unknown[] = [userId];
     if (filters.status) {
       values.push(filters.status);
@@ -158,7 +238,7 @@ export class PgTaskStore implements TaskStore {
 
   async get(userId: number, id: number): Promise<Task | null> {
     const { rows } = await this.pool.query(
-      `SELECT ${TASK_COLUMNS} FROM tasks WHERE id = $1 AND user_id = $2`,
+      `SELECT ${TASK_COLUMNS} FROM tasks WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL`,
       [id, userId],
     );
     return rows.length ? rowToTask(rows[0]) : null;
@@ -166,8 +246,8 @@ export class PgTaskStore implements TaskStore {
 
   async create(userId: number, input: TaskInput): Promise<Task> {
     const { rows } = await this.pool.query(
-      `INSERT INTO tasks (user_id, title, description, status, priority, due_date, parent_id, repeat)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      `INSERT INTO tasks (user_id, title, description, status, priority, due_date, parent_id, repeat, completed_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, CASE WHEN $4 = 'done' THEN now() ELSE NULL END)
        RETURNING ${TASK_COLUMNS}`,
       [
         userId,
@@ -186,11 +266,20 @@ export class PgTaskStore implements TaskStore {
   async update(userId: number, id: number, input: Partial<TaskInput>): Promise<Task | null> {
     const current = await this.get(userId, id);
     if (!current) return null;
+    const newStatus = input.status ?? current.status;
+    // completed_at follows the status transition, same rule as the
+    // in-memory store: set on becoming done, cleared on leaving done.
+    const completedAt =
+      newStatus === "done" && current.status !== "done"
+        ? new Date().toISOString()
+        : newStatus !== "done" && current.status === "done"
+          ? null
+          : current.completedAt;
     const { rows } = await this.pool.query(
       `UPDATE tasks
        SET title = $1, description = $2, status = $3, priority = $4, due_date = $5,
-           parent_id = $6, repeat = $7, updated_at = now()
-       WHERE id = $8 AND user_id = $9
+           parent_id = $6, repeat = $7, completed_at = $8, updated_at = now()
+       WHERE id = $9 AND user_id = $10
        RETURNING ${TASK_COLUMNS}`,
       [
         input.title ?? current.title,
@@ -200,6 +289,7 @@ export class PgTaskStore implements TaskStore {
         input.dueDate !== undefined ? input.dueDate : current.dueDate,
         input.parentId !== undefined ? input.parentId : current.parentId,
         input.repeat !== undefined ? input.repeat : current.repeat,
+        completedAt,
         id,
         userId,
       ],
@@ -208,20 +298,79 @@ export class PgTaskStore implements TaskStore {
   }
 
   async remove(userId: number, id: number): Promise<boolean> {
-    const { rowCount } = await this.pool.query("DELETE FROM tasks WHERE id = $1 AND user_id = $2", [
-      id,
-      userId,
-    ]);
+    // Soft delete: stamp the task and its subtasks, keep the rows.
+    const { rowCount } = await this.pool.query(
+      `UPDATE tasks SET deleted_at = now()
+       WHERE user_id = $1 AND (id = $2 OR parent_id = $2) AND deleted_at IS NULL`,
+      [userId, id],
+    );
     return (rowCount ?? 0) > 0;
   }
 
+  async restore(userId: number, id: number): Promise<boolean> {
+    // Restoring a subtask also restores its parent, so it never comes
+    // back orphaned; restoring a parent restores its subtasks.
+    const { rowCount } = await this.pool.query(
+      `UPDATE tasks SET deleted_at = NULL
+       WHERE user_id = $1
+         AND (id = $2 OR parent_id = $2
+              OR id = (SELECT parent_id FROM tasks WHERE id = $2 AND user_id = $1))
+         AND deleted_at IS NOT NULL`,
+      [userId, id],
+    );
+    return (rowCount ?? 0) > 0;
+  }
+
+  async purge(userId: number, id: number): Promise<boolean> {
+    const { rowCount } = await this.pool.query(
+      "DELETE FROM tasks WHERE user_id = $1 AND (id = $2 OR parent_id = $2) AND deleted_at IS NOT NULL",
+      [userId, id],
+    );
+    return (rowCount ?? 0) > 0;
+  }
+
+  async listTrash(userId: number): Promise<Task[]> {
+    const { rows } = await this.pool.query(
+      `SELECT ${TASK_COLUMNS} FROM tasks
+       WHERE user_id = $1 AND deleted_at IS NOT NULL ORDER BY deleted_at DESC`,
+      [userId],
+    );
+    return rows.map(rowToTask);
+  }
+
   async seedIfEmpty(userId: number, tasks: TaskInput[]): Promise<void> {
-    const { rows } = await this.pool.query("SELECT COUNT(*) AS count FROM tasks WHERE user_id = $1", [
-      userId,
-    ]);
+    const { rows } = await this.pool.query(
+      "SELECT COUNT(*) AS count FROM tasks WHERE user_id = $1 AND deleted_at IS NULL",
+      [userId],
+    );
     if (Number(rows[0].count) === 0) {
       for (const t of tasks) await this.create(userId, t);
     }
+  }
+
+  async stats(userId: number, days: number): Promise<ProductivityStats> {
+    const { rows } = await this.pool.query(
+      `SELECT completed_at::date AS date, COUNT(*) AS completed
+       FROM tasks
+       WHERE user_id = $1 AND completed_at IS NOT NULL AND deleted_at IS NULL
+         AND completed_at >= CURRENT_DATE - ($2::int - 1) * INTERVAL '1 day'
+       GROUP BY completed_at::date`,
+      [userId, days],
+    );
+    const counts = new Map<string, number>();
+    for (const row of rows as { date: Date; completed: string }[]) {
+      counts.set((row.date as Date).toISOString().slice(0, 10), Number(row.completed));
+    }
+    const { rows: totalRows } = await this.pool.query(
+      "SELECT COUNT(*) AS count FROM tasks WHERE user_id = $1 AND completed_at IS NOT NULL AND deleted_at IS NULL",
+      [userId],
+    );
+    const today = new Date().toISOString().slice(0, 10);
+    return {
+      days: buildDaySeries(counts, days, today),
+      streak: computeStreak([...counts.keys()], today),
+      totalCompleted: Number(totalRows[0].count),
+    };
   }
 }
 

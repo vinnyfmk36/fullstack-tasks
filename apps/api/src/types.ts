@@ -16,6 +16,18 @@ export interface Task {
   repeat: RepeatRule;
   createdAt: string;
   updatedAt: string;
+  /**
+   * When the task was finished, as an ISO timestamp, or null while it is
+   * unfinished. Set when status becomes "done", cleared when it leaves
+   * "done". Powers the productivity chart and the Completed view.
+   */
+  completedAt: string | null;
+  /**
+   * When the task was moved to the trash, as an ISO timestamp, or null
+   * while it is a live task. Trashed tasks are hidden from the list and
+   * can be restored or deleted forever from the Trash view.
+   */
+  deletedAt: string | null;
 }
 
 export interface TaskInput {
@@ -65,14 +77,17 @@ export interface User {
   email: string;
   /** bcrypt hash. Never sent to the client. */
   passwordHash: string;
+  /** Optional display name, shown next to the avatar. Null when unset. */
+  displayName: string | null;
   createdAt: string;
 }
 
 export interface PublicUser {
   id: number;
   email: string;
+  displayName: string | null;
 }
 
 export function toPublicUser(user: User): PublicUser {
-  return { id: user.id, email: user.email };
+  return { id: user.id, email: user.email, displayName: user.displayName };
 }
