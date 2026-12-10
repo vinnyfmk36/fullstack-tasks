@@ -1,0 +1,2 @@
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS parent_id INTEGER REFERENCES tasks(id) ON DELETE CASCADE;
+CREATE INDEX IF NOT EXISTS tasks_parent_id_idx ON tasks (parent_id);
