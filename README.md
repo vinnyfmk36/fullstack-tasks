@@ -19,6 +19,7 @@ I kept opening my task list and not knowing where to start, so I added a small c
 
 ## Features
 
+- Log in with email and password — your tasks are yours only (bcrypt-hashed passwords, JWT, 7-day sessions)
 - Add a task in seconds, with a title, notes and priority
 - Tells you what to do next, with the reason in plain words
 - Check a task off, or move it back to todo
@@ -36,7 +37,9 @@ npm run dev:api
 npm run dev:web
 ```
 
-Run the last two commands in two terminals. Then open http://localhost:5173. No database needed: without `DATABASE_URL` the API keeps tasks in memory and loads three starter tasks.
+Run the last two commands in two terminals. Then open http://localhost:5173 and create your account on the login form — a new account starts with an empty list. No database needed: without `DATABASE_URL` the API keeps users and tasks in memory (lost when the server restarts).
+
+Set `JWT_SECRET` to a long random value before deploying. Without it the API logs a warning and uses an insecure dev-only default. See `apps/api/.env.example`.
 
 With Docker (Postgres + API):
 
@@ -49,30 +52,48 @@ The web app still runs on your machine for now, not in Docker.
 
 ## API
 
+First, create an account and log in. Every `/api/tasks` call needs the token as a `Bearer` header — without it the API answers 401.
+
 ```bash
+# Register (passwords need at least 8 characters)
+curl -X POST http://localhost:3001/api/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"email": "you@example.com", "password": "password123"}'
+
+# Log in, copy the token from the response
+curl -X POST http://localhost:3001/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email": "you@example.com", "password": "password123"}'
+
 # Create a task
 curl -X POST http://localhost:3001/api/tasks \
   -H "Content-Type: application/json" \
+  -H "Authorization: Bearer <token>" \
   -d '{"title": "Buy milk", "priority": "high"}'
 
 # List tasks, filtered
-curl "http://localhost:3001/api/tasks?status=todo&priority=high"
+curl "http://localhost:3001/api/tasks?status=todo&priority=high" \
+  -H "Authorization: Bearer <token>"
 ```
 
-Endpoints: `GET /health`, `GET /api/tasks`, `GET /api/tasks/:id`, `POST /api/tasks`, `PATCH /api/tasks/:id`, `DELETE /api/tasks/:id`. Filters are `status` (`todo`, `in_progress`, `done`), `priority` (`low`, `medium`, `high`) and `q` for search. Bad input returns 400, unknown id returns 404.
+Endpoints: `GET /health`, `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/tasks`, `GET /api/tasks/:id`, `POST /api/tasks`, `PATCH /api/tasks/:id`, `DELETE /api/tasks/:id`. Filters are `status` (`todo`, `in_progress`, `done`), `priority` (`low`, `medium`, `high`) and `q` for search. Titles are limited to 200 characters and descriptions to 2000. Bad input returns 400, unknown id returns 404, missing or bad token returns 401.
+
+## Live demo
+
+Not live yet — the link goes here once it is deployed. The deploy path is: API plus Postgres on Render, Railway or Fly, and the frontend on Vercel or Netlify, with `DATABASE_URL` and `JWT_SECRET` set on the host. Until then, run it locally with the quick start above.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
     Browser["Browser"] --> Web["React + Vite<br/>apps/web"]
-    Web -->|"fetch /api/tasks"| API["Express API<br/>apps/api"]
-    API --> Store["TaskStore"]
+    Web -->|"fetch /api/tasks<br/>with Bearer token"| API["Express API<br/>apps/api"]
+    API --> Store["TaskStore + UserStore"]
     Store -->|"DATABASE_URL set"| PG[("PostgreSQL 16")]
     Store -->|"no DATABASE_URL"| Mem["In-memory store"]
 ```
 
-The frontend talks to the API over HTTP and nothing else. The API keeps all task logic behind one `TaskStore` interface, so the Postgres store and the in-memory store can be swapped without touching the routes. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full request flow.
+The frontend talks to the API over HTTP and nothing else. Every tasks request carries the login token as a Bearer header. The API keeps all task logic behind one `TaskStore` interface, so the Postgres store and the in-memory store can be swapped without touching the routes. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full request flow.
 
 ## Project structure
 
@@ -83,8 +104,12 @@ The frontend talks to the API over HTTP and nothing else. The API keeps all task
 │   ├── api/                  # Express API, plain SQL, tests
 │   │   ├── src
 │   │   │   ├── migrations/001_create_tasks.sql
+│   │   │   ├── migrations/002_add_users.sql
+│   │   │   ├── routes/auth.ts
 │   │   │   ├── routes/tasks.ts
 │   │   │   ├── app.ts
+│   │   │   ├── auth.ts
+│   │   │   ├── auth.test.ts
 │   │   │   ├── index.ts
 │   │   │   ├── migrate.ts
 │   │   │   ├── migration.ts
@@ -92,7 +117,8 @@ The frontend talks to the API over HTTP and nothing else. The API keeps all task
 │   │   │   ├── seed-data.ts
 │   │   │   ├── store.ts
 │   │   │   ├── tasks.test.ts
-│   │   │   └── types.ts
+│   │   │   ├── types.ts
+│   │   │   └── users.ts
 │   │   ├── .env.example
 │   │   ├── Dockerfile
 │   │   ├── package.json
@@ -100,6 +126,7 @@ The frontend talks to the API over HTTP and nothing else. The API keeps all task
 │   │   └── vitest.config.ts
 │   └── web/                  # React + Vite frontend
 │       ├── src
+│       │   ├── components/AuthForm.tsx
 │       │   ├── components/NextTaskCard.tsx
 │       │   ├── components/TaskForm.tsx
 │       │   ├── components/TaskList.tsx
@@ -130,10 +157,11 @@ The frontend talks to the API over HTTP and nothing else. The API keeps all task
 
 ## Roadmap
 
-- Login, so tasks are not shared with anyone who can reach the API
-- Live demo link, once the API and web app are deployed
+- Live demo link, once the API and web app are deployed (see the Live demo section)
 - Due dates and task ordering
 - Run the web app in Docker too, with `docker compose up` starting everything
+
+Done so far: login and per-user tasks, the "What should I do next?" card.
 
 ## Contributing
 

@@ -21,6 +21,8 @@ services:
       dockerfile: apps/api/Dockerfile
     environment:
       DATABASE_URL: postgres://tasks:tasks@db:5432/tasks
+      # Dev only. Set a long random value in production.
+      JWT_SECRET: "dev-only-secret-change-me"
       PORT: "3001"
     ports:
       - "3001:3001"
