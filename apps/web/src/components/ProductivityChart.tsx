@@ -1,3 +1,4 @@
+import { Flame } from "lucide-react";
 import type { ProductivityStats } from "../types";
 
 /** Short label for a "YYYY-MM-DD" date, e.g. "Dec 8". */
@@ -32,6 +33,7 @@ export function ProductivityChart({ stats }: ProductivityChartProps) {
         <h2>Last 14 days</h2>
         {stats.streak > 0 ? (
           <span className="streak-badge" aria-label={`${stats.streak}-day streak`}>
+            <Flame size={12} />
             {stats.streak}-day streak
           </span>
         ) : null}
