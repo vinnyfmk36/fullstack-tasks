@@ -1,0 +1,111 @@
+import { useCallback, useEffect, useState } from "react";
+import { createTask, deleteTask, fetchTasks, updateTask } from "./api";
+import { TaskForm } from "./components/TaskForm";
+import { TaskList } from "./components/TaskList";
+import type { Task, TaskPriority, TaskStatus } from "./types";
+
+export function App() {
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [statusFilter, setStatusFilter] = useState<TaskStatus | "">("");
+  const [priorityFilter, setPriorityFilter] = useState<TaskPriority | "">("");
+  const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const data = await fetchTasks({
+        status: statusFilter,
+        priority: priorityFilter,
+        q: search.trim() || undefined,
+      });
+      setTasks(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load tasks.");
+    } finally {
+      setLoading(false);
+    }
+  }, [statusFilter, priorityFilter, search]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function handleCreate(input: { title: string; description: string; priority: TaskPriority }) {
+    try {
+      await createTask(input);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not create the task.");
+    }
+  }
+
+  async function handleToggleDone(task: Task) {
+    const next: TaskStatus = task.status === "done" ? "todo" : "done";
+    try {
+      await updateTask(task.id, { status: next });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update the task.");
+    }
+  }
+
+  async function handleStatusChange(task: Task, status: TaskStatus) {
+    try {
+      await updateTask(task.id, { status });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update the task.");
+    }
+  }
+
+  async function handleDelete(task: Task) {
+    try {
+      await deleteTask(task.id);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete the task.");
+    }
+  }
+
+  return (
+    <main style={{ maxWidth: "640px", margin: "0 auto", padding: "1.5rem", fontFamily: "system-ui, sans-serif" }}>
+      <h1>fullstack-tasks</h1>
+      <p>A small task manager. No login in v1 — tasks are shared with anyone who can reach the API.</p>
+
+      <h2>Add a task</h2>
+      <TaskForm onCreate={handleCreate} />
+
+      <h2>Tasks</h2>
+      <div>
+        <label>
+          Search{" "}
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search tasks" />
+        </label>{" "}
+        <label>
+          Status{" "}
+          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as TaskStatus | "")}>
+            <option value="">All</option>
+            <option value="todo">To do</option>
+            <option value="in_progress">In progress</option>
+            <option value="done">Done</option>
+          </select>
+        </label>{" "}
+        <label>
+          Priority{" "}
+          <select value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value as TaskPriority | "")}>
+            <option value="">All</option>
+            <option value="low">Low</option>
+            <option value="medium">Medium</option>
+            <option value="high">High</option>
+          </select>
+        </label>
+      </div>
+
+      {error ? <p role="alert">{error}</p> : null}
+      {loading ? <p>Loading tasks…</p> : <TaskList tasks={tasks} onToggleDone={handleToggleDone} onStatusChange={handleStatusChange} onDelete={handleDelete} />}
+    </main>
+  );
+}
