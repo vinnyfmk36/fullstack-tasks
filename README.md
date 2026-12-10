@@ -20,12 +20,17 @@ I kept opening my task list and not knowing where to start, so I added a small c
 ## Features
 
 - Log in with email and password — your tasks are yours only (bcrypt-hashed passwords, JWT, 7-day sessions)
+- Your name and initials in the header — set a display name from the account menu
 - Add a task in seconds, with a title, notes and priority
 - Tells you what to do next, with the reason in plain words
 - Check a task off, or move it back to todo
 - Find a task fast with search, status and priority filters
 - Change status and priority from the list, no extra page
-- Works with Postgres, or with no database at all for a quick try
+- Due dates, subtasks and repeating tasks, with date views (Today, Next 7 days, Overdue)
+- A "Last 14 days" chart and a completion streak, plus a Completed history grouped by day
+- Deleting a task asks first, and you can undo it for 5 seconds — or find it in the Trash
+- Try it with one click: the demo account comes with generic example tasks
+- Dark mode, keyboard shortcuts, works with Postgres, or with no database at all for a quick try
 
 ## Quick start
 
