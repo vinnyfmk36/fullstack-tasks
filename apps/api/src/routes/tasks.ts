@@ -1,10 +1,30 @@
 import { Router, type Request, type Response } from "express";
+import type { AuthedRequest } from "../auth.js";
 import type { TaskStore } from "../store.js";
-import { isPriority, isStatus, type TaskInput } from "../types.js";
+import {
+  DESCRIPTION_MAX_LENGTH,
+  TITLE_MAX_LENGTH,
+  isPriority,
+  isStatus,
+  type TaskInput,
+} from "../types.js";
 
 function parseId(req: Request): number | null {
   const id = Number(req.params.id);
   return Number.isInteger(id) && id > 0 ? id : null;
+}
+
+function checkLengths(
+  title: string | undefined,
+  description: string | null | undefined,
+): string | null {
+  if (title !== undefined && title.length > TITLE_MAX_LENGTH) {
+    return `title must be ${TITLE_MAX_LENGTH} characters or fewer.`;
+  }
+  if (description !== undefined && description !== null && description.length > DESCRIPTION_MAX_LENGTH) {
+    return `description must be ${DESCRIPTION_MAX_LENGTH} characters or fewer.`;
+  }
+  return null;
 }
 
 function parseInput(body: unknown): { input?: TaskInput; error?: string } {
@@ -13,6 +33,8 @@ function parseInput(body: unknown): { input?: TaskInput; error?: string } {
   if (typeof b.title !== "string" || b.title.trim() === "") {
     return { error: "title is required." };
   }
+  const lengthError = checkLengths(b.title.trim(), b.description as string | null | undefined);
+  if (lengthError) return { error: lengthError };
   if (b.status !== undefined && !isStatus(b.status)) {
     return { error: "status must be todo, in_progress or done." };
   }
@@ -46,6 +68,8 @@ function parsePatch(body: unknown): { input?: Partial<TaskInput>; error?: string
     }
     input.description = b.description as string | null;
   }
+  const lengthError = checkLengths(input.title, input.description);
+  if (lengthError) return { error: lengthError };
   if (b.status !== undefined) {
     if (!isStatus(b.status)) return { error: "status must be todo, in_progress or done." };
     input.status = b.status;
@@ -60,6 +84,9 @@ function parsePatch(body: unknown): { input?: Partial<TaskInput>; error?: string
 export function tasksRouter(store: TaskStore): Router {
   const router = Router();
 
+  // Every route here runs behind requireAuth (see app.ts), so req.userId is set.
+  const userId = (req: Request): number => (req as AuthedRequest).userId;
+
   router.get("/", async (req: Request, res: Response) => {
     const status = typeof req.query.status === "string" ? req.query.status : undefined;
     const priority = typeof req.query.priority === "string" ? req.query.priority : undefined;
@@ -72,7 +99,7 @@ export function tasksRouter(store: TaskStore): Router {
       res.status(400).json({ error: "priority must be low, medium or high." });
       return;
     }
-    const tasks = await store.list({ status, priority, q });
+    const tasks = await store.list(userId(req), { status, priority, q });
     res.json(tasks);
   });
 
@@ -82,7 +109,7 @@ export function tasksRouter(store: TaskStore): Router {
       res.status(400).json({ error: "id must be a positive number." });
       return;
     }
-    const task = await store.get(id);
+    const task = await store.get(userId(req), id);
     if (!task) {
       res.status(404).json({ error: "Task not found." });
       return;
@@ -96,7 +123,7 @@ export function tasksRouter(store: TaskStore): Router {
       res.status(400).json({ error });
       return;
     }
-    const task = await store.create(input);
+    const task = await store.create(userId(req), input);
     res.status(201).json(task);
   });
 
@@ -111,7 +138,7 @@ export function tasksRouter(store: TaskStore): Router {
       res.status(400).json({ error });
       return;
     }
-    const task = await store.update(id, input);
+    const task = await store.update(userId(req), id, input);
     if (!task) {
       res.status(404).json({ error: "Task not found." });
       return;
@@ -125,7 +152,7 @@ export function tasksRouter(store: TaskStore): Router {
       res.status(400).json({ error: "id must be a positive number." });
       return;
     }
-    const removed = await store.remove(id);
+    const removed = await store.remove(userId(req), id);
     if (!removed) {
       res.status(404).json({ error: "Task not found." });
       return;
