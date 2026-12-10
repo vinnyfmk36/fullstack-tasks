@@ -1,3 +1,4 @@
+import { Check, LogOut, Pencil, X } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { displayNameFor, initialsFor } from "../avatar";
 
@@ -105,6 +106,7 @@ export function AccountMenu({ email, displayName, onSaveDisplayName, onLogout }:
               ) : null}
               <div className="account-name-actions">
                 <button type="submit" className="btn btn-primary btn-small" disabled={saving}>
+                  <Check size={14} />
                   Save
                 </button>
                 <button
@@ -112,16 +114,19 @@ export function AccountMenu({ email, displayName, onSaveDisplayName, onLogout }:
                   className="btn btn-secondary btn-small"
                   onClick={() => setEditing(false)}
                 >
+                  <X size={14} />
                   Cancel
                 </button>
               </div>
             </form>
           ) : (
             <button type="button" className="btn btn-ghost account-menu-item" onClick={startEditing}>
+              <Pencil size={15} />
               Change display name
             </button>
           )}
           <button type="button" className="btn btn-ghost account-menu-item" onClick={onLogout}>
+            <LogOut size={15} />
             Log out
           </button>
         </div>

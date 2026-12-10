@@ -1,3 +1,12 @@
+import {
+  Check,
+  Pause,
+  Play,
+  RotateCcw,
+  Volume2,
+  VolumeX,
+  X,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
   FOCUS_PRESETS,
@@ -246,26 +255,31 @@ export function FocusTimer({
       <div className="focus-timer-actions">
         {session.status === "idle" ? (
           <button type="button" className="btn btn-primary" onClick={handleStart}>
+            <Play size={15} />
             Start focus
           </button>
         ) : null}
         {session.status === "running" ? (
           <button type="button" className="btn btn-primary" onClick={handlePause}>
+            <Pause size={15} />
             Pause
           </button>
         ) : null}
         {session.status === "paused" ? (
           <button type="button" className="btn btn-primary" onClick={handleStart}>
+            <Play size={15} />
             Resume
           </button>
         ) : null}
         {session.status !== "idle" && !isDone ? (
           <button type="button" className="btn btn-secondary" onClick={handleReset}>
+            <RotateCcw size={15} />
             Reset
           </button>
         ) : null}
         {isDone ? (
           <button type="button" className="btn btn-primary" onClick={handleStartAnother}>
+            <RotateCcw size={15} />
             Start another focus
           </button>
         ) : null}
@@ -275,6 +289,7 @@ export function FocusTimer({
             className="btn btn-secondary"
             onClick={() => onMarkDone(task.id)}
           >
+            <Check size={15} />
             Mark task done
           </button>
         ) : null}
@@ -285,6 +300,7 @@ export function FocusTimer({
           aria-pressed={muted}
           aria-label={muted ? "Unmute timer sound" : "Mute timer sound"}
         >
+          {muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
           {muted ? "Sound off" : "Sound on"}
         </button>
         <button
@@ -293,6 +309,7 @@ export function FocusTimer({
           onClick={onClose}
           aria-label="Close focus timer"
         >
+          <X size={15} />
           Close
         </button>
       </div>

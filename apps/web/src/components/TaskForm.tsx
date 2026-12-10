@@ -1,5 +1,7 @@
+import { Plus } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import type { RepeatRule, TaskPriority } from "../types";
+import { DueDateChips } from "./DueDateChips";
 
 interface TaskFormProps {
   onCreate: (input: {
@@ -83,6 +85,7 @@ export function TaskForm({ onCreate }: TaskFormProps) {
             value={dueDate}
             onChange={(e) => setDueDate(e.target.value)}
           />
+          <DueDateChips value={dueDate} onChange={setDueDate} />
         </div>
         <div className="field">
           <label htmlFor="new-repeat">Repeat</label>
@@ -105,6 +108,7 @@ export function TaskForm({ onCreate }: TaskFormProps) {
       ) : null}
       <div className="form-actions">
         <button type="submit" className="btn btn-primary">
+          <Plus size={16} />
           Add task
         </button>
       </div>

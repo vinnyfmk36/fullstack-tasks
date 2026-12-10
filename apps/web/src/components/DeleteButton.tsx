@@ -1,3 +1,4 @@
+import { Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 interface DeleteButtonProps {
@@ -45,6 +46,7 @@ export function DeleteButton({ label, onDelete }: DeleteButtonProps) {
         onClick={confirm}
         aria-label={`Confirm delete ${label}`}
       >
+        <Trash2 size={15} />
         Sure?
       </button>
     );
@@ -56,6 +58,7 @@ export function DeleteButton({ label, onDelete }: DeleteButtonProps) {
       onClick={ask}
       aria-label={`Delete ${label}`}
     >
+      <Trash2 size={15} />
       Delete
     </button>
   );

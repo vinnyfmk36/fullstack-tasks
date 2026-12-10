@@ -1,3 +1,4 @@
+import { CalendarClock, Circle, CircleCheck, ClockAlert, ListChecks } from "lucide-react";
 import type { TaskStats } from "../stats";
 
 interface StatsBarProps {
@@ -11,24 +12,39 @@ export function StatsBar({ stats }: StatsBarProps) {
       <div className="stats-numbers">
         <div className="stat stat-total">
           <span className="stat-value">{stats.total}</span>
-          <span className="stat-label">total</span>
+          <span className="stat-label">
+            <ListChecks size={13} />
+            total
+          </span>
         </div>
         <div className="stat stat-done">
           <span className="stat-value">{stats.done}</span>
-          <span className="stat-label">done</span>
+          <span className="stat-label">
+            <CircleCheck size={13} />
+            done
+          </span>
         </div>
         <div className="stat stat-open">
           <span className="stat-value">{stats.open}</span>
-          <span className="stat-label">to do</span>
+          <span className="stat-label">
+            <Circle size={13} />
+            to do
+          </span>
         </div>
         <div className="stat stat-due-today">
           <span className="stat-value">{stats.dueToday}</span>
-          <span className="stat-label">due today</span>
+          <span className="stat-label">
+            <CalendarClock size={13} />
+            due today
+          </span>
         </div>
         {stats.overdue > 0 ? (
           <div className="stat stat-overdue">
             <span className="stat-value">{stats.overdue}</span>
-            <span className="stat-label">overdue</span>
+            <span className="stat-label">
+              <ClockAlert size={13} />
+              overdue
+            </span>
           </div>
         ) : null}
       </div>

@@ -1,3 +1,15 @@
+import {
+  Calendar,
+  Check,
+  FilterX,
+  ListChecks,
+  Pencil,
+  Plus,
+  Repeat,
+  Sparkles,
+  Timer,
+  X,
+} from "lucide-react";
 import { useState, type FormEvent, type KeyboardEvent } from "react";
 import { dueDateLabel, isDueToday, isOverdue } from "../dueDates";
 import type { RepeatRule, Task, TaskStatus } from "../types";
@@ -118,9 +130,11 @@ function EditTaskForm({
       ) : null}
       <div className="task-edit-actions">
         <button type="submit" className="btn btn-primary">
+          <Check size={15} />
           Save
         </button>
         <button type="button" className="btn btn-secondary" onClick={onCancel}>
+          <X size={15} />
           Cancel
         </button>
       </div>
@@ -140,7 +154,8 @@ function SubtaskForm({ parent, onAdd }: { parent: Task; onAdd: (title: string) =
         onClick={() => setOpen(true)}
         aria-label={`Add a subtask to ${parent.title}`}
       >
-        + Add subtask
+        <Plus size={15} />
+        Add subtask
       </button>
     );
   }
@@ -167,9 +182,11 @@ function SubtaskForm({ parent, onAdd }: { parent: Task; onAdd: (title: string) =
         autoFocus
       />
       <button type="submit" className="btn btn-primary btn-small">
+        <Plus size={14} />
         Add
       </button>
       <button type="button" className="btn btn-secondary btn-small" onClick={() => setOpen(false)}>
+        <X size={14} />
         Cancel
       </button>
     </form>
@@ -195,20 +212,13 @@ export function TaskList({
     return (
       <div className="empty-state">
         <span className="empty-state-icon" aria-hidden="true">
-          <svg width="28" height="28" viewBox="0 0 20 20" fill="none">
-            <path
-              d="M4 10.5l4 4 8-9"
-              stroke="#e34432"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
+          <Check size={28} color="#e34432" strokeWidth={2.2} />
         </span>
         {hasTasks ? (
           <>
             <p className="empty-state">No tasks match these filters.</p>
             <button type="button" className="btn btn-secondary" onClick={onClearFilters}>
+              <FilterX size={15} />
               Clear filters
             </button>
           </>
@@ -216,6 +226,7 @@ export function TaskList({
           <>
             <p className="empty-state">No tasks yet. Add your first task above.</p>
             <button type="button" className="btn btn-secondary" onClick={onLoadExamples}>
+              <Sparkles size={15} />
               Load example tasks
             </button>
           </>
@@ -255,14 +266,19 @@ export function TaskList({
           <span className={`pill pill-${task.priority}`}>{PRIORITY_LABELS[task.priority]} priority</span>
           {label ? (
             <span className={`due-label${overdue ? " due-overdue" : dueToday ? " due-today" : ""}`}>
+              <Calendar size={12} />
               {label}
             </span>
           ) : null}
           {task.repeat !== "none" ? (
-            <span className="repeat-label">{REPEAT_LABELS[task.repeat]}</span>
+            <span className="repeat-label">
+              <Repeat size={12} />
+              {REPEAT_LABELS[task.repeat]}
+            </span>
           ) : null}
           {focusCount > 0 ? (
             <span className="focus-count" aria-label={`${focusCount} focus sessions completed for ${task.title}`}>
+              <Timer size={12} />
               {focusCount} focus {focusCount === 1 ? "session" : "sessions"}
             </span>
           ) : null}
@@ -285,6 +301,7 @@ export function TaskList({
                 onClick={() => onFocus(task)}
                 aria-label={`Focus on ${task.title}`}
               >
+                <Timer size={15} />
                 Focus
               </button>
             ) : null}
@@ -295,6 +312,7 @@ export function TaskList({
                 onClick={() => setEditingId(task.id)}
                 aria-label={`Edit ${task.title}`}
               >
+                <Pencil size={15} />
                 Edit
               </button>
             ) : null}
@@ -328,6 +346,7 @@ export function TaskList({
             )}
             {subtasks.length > 0 ? (
               <p className="subtask-progress" aria-label={`${doneCount} of ${subtasks.length} subtasks done`}>
+                <ListChecks size={14} />
                 {doneCount} of {subtasks.length} subtasks done
               </p>
             ) : null}
