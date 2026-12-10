@@ -4,10 +4,21 @@ import type { TaskStore } from "../store.js";
 import {
   DESCRIPTION_MAX_LENGTH,
   TITLE_MAX_LENGTH,
+  isDueDate,
   isPriority,
+  isRepeatRule,
   isStatus,
   type TaskInput,
 } from "../types.js";
+import { advanceDueDate } from "../repeat.js";
+import { seedTasks } from "../seed-data.js";
+
+function parseParentId(value: unknown): { parentId?: number | null; error?: string } {
+  if (value === undefined) return {};
+  if (value === null) return { parentId: null };
+  if (typeof value === "number" && Number.isInteger(value) && value > 0) return { parentId: value };
+  return { error: "parentId must be a task id, or null." };
+}
 
 function parseId(req: Request): number | null {
   const id = Number(req.params.id);
@@ -44,12 +55,23 @@ function parseInput(body: unknown): { input?: TaskInput; error?: string } {
   if (b.description !== undefined && b.description !== null && typeof b.description !== "string") {
     return { error: "description must be a string." };
   }
+  if (b.dueDate !== undefined && !isDueDate(b.dueDate)) {
+    return { error: "dueDate must be a date like 2026-12-31, or null." };
+  }
+  const { parentId, error: parentError } = parseParentId(b.parentId);
+  if (parentError) return { error: parentError };
+  if (b.repeat !== undefined && !isRepeatRule(b.repeat)) {
+    return { error: "repeat must be none, daily, weekly or monthly." };
+  }
   return {
     input: {
       title: b.title.trim(),
       description: (b.description as string | null) ?? null,
       status: b.status as TaskInput["status"],
       priority: b.priority as TaskInput["priority"],
+      dueDate: (b.dueDate as string | null) ?? null,
+      parentId,
+      repeat: b.repeat as TaskInput["repeat"],
     },
   };
 }
@@ -77,6 +99,19 @@ function parsePatch(body: unknown): { input?: Partial<TaskInput>; error?: string
   if (b.priority !== undefined) {
     if (!isPriority(b.priority)) return { error: "priority must be low, medium or high." };
     input.priority = b.priority;
+  }
+  if (b.dueDate !== undefined) {
+    if (!isDueDate(b.dueDate)) return { error: "dueDate must be a date like 2026-12-31, or null." };
+    input.dueDate = b.dueDate;
+  }
+  if (b.parentId !== undefined) {
+    const { parentId, error: parentError } = parseParentId(b.parentId);
+    if (parentError) return { error: parentError };
+    input.parentId = parentId;
+  }
+  if (b.repeat !== undefined) {
+    if (!isRepeatRule(b.repeat)) return { error: "repeat must be none, daily, weekly or monthly." };
+    input.repeat = b.repeat;
   }
   return { input };
 }
@@ -123,8 +158,23 @@ export function tasksRouter(store: TaskStore): Router {
       res.status(400).json({ error });
       return;
     }
+    if (input.parentId !== undefined && input.parentId !== null) {
+      const parent = await store.get(userId(req), input.parentId);
+      if (!parent || parent.parentId !== null) {
+        res.status(400).json({ error: "parentId must be one of your top-level tasks." });
+        return;
+      }
+    }
     const task = await store.create(userId(req), input);
     res.status(201).json(task);
+  });
+
+  // Loads the starter tasks into the logged-in account, but only when the
+  // list is empty. Powers the "Load example tasks" button in the empty state.
+  router.post("/seed", async (req: Request, res: Response) => {
+    await store.seedIfEmpty(userId(req), seedTasks);
+    const tasks = await store.list(userId(req), {});
+    res.status(201).json(tasks);
   });
 
   router.patch("/:id", async (req: Request, res: Response) => {
@@ -138,10 +188,44 @@ export function tasksRouter(store: TaskStore): Router {
       res.status(400).json({ error });
       return;
     }
+    if (input.parentId !== undefined && input.parentId !== null) {
+      if (input.parentId === id) {
+        res.status(400).json({ error: "A task cannot be its own parent." });
+        return;
+      }
+      const parent = await store.get(userId(req), input.parentId);
+      if (!parent || parent.parentId !== null) {
+        res.status(400).json({ error: "parentId must be one of your top-level tasks." });
+        return;
+      }
+    }
+    const before = await store.get(userId(req), id);
     const task = await store.update(userId(req), id, input);
     if (!task) {
       res.status(404).json({ error: "Task not found." });
       return;
+    }
+    // Repeating task: when it is marked done, the next occurrence is born
+    // with the due date advanced, and the finished one stays done.
+    if (
+      before &&
+      before.status !== "done" &&
+      task.status === "done" &&
+      task.repeat !== "none" &&
+      task.dueDate
+    ) {
+      const nextDue = advanceDueDate(task.dueDate, task.repeat);
+      if (nextDue) {
+        await store.create(userId(req), {
+          title: task.title,
+          description: task.description,
+          status: "todo",
+          priority: task.priority,
+          dueDate: nextDue,
+          parentId: task.parentId,
+          repeat: task.repeat,
+        });
+      }
     }
     res.json(task);
   });
