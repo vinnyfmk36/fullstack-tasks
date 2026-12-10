@@ -3,7 +3,7 @@ import type { TaskInput } from "./types.js";
 /** Starter tasks, so the app is not empty on first run. */
 export const seedTasks: TaskInput[] = [
   {
-    title: "Finish the fullstack-tasks README",
+    title: "Finish the NextUp README",
     description: "Explain what the app does, how to run it, and what is still missing.",
     status: "in_progress",
     priority: "high",
@@ -31,13 +31,18 @@ export const DEMO_EMAIL = "demo@fullstack-tasks.app";
  * so the demo always shows one overdue, one due today, one in progress and
  * one already done. Built by a function (not a constant) for that reason.
  * Deliberately generic: the demo is public, so nothing in it may reveal
- * anything about the owner.
+ * anything about the owner. `today` is the client's local date
+ * ("YYYY-MM-DD") — the server's UTC date would put the "due today" task
+ * on tomorrow after 21:00 in America/Sao_Paulo.
  */
-export function demoTasks(now = new Date()): TaskInput[] {
+export function demoTasks(today = new Date().toISOString().slice(0, 10)): TaskInput[] {
   const day = (offset: number): string => {
-    const date = new Date(now);
-    date.setDate(date.getDate() + offset);
-    return date.toISOString().slice(0, 10);
+    const [year, month, date] = today.split("-").map(Number);
+    const d = new Date(Date.UTC(year, month - 1, date + offset));
+    const y = d.getUTCFullYear();
+    const m = String(d.getUTCMonth() + 1).padStart(2, "0");
+    const dd = String(d.getUTCDate()).padStart(2, "0");
+    return `${y}-${m}-${dd}`;
   };
   return [
     {

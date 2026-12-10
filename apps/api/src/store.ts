@@ -2,11 +2,14 @@ import { Pool } from "pg";
 import {
   buildDaySeries,
   computeStreak,
+  isValidTimeZone,
+  localDateInTimeZone,
   type ProductivityStats,
+  type StatsOptions,
 } from "./productivity.js";
 import type { RepeatRule, Task, TaskInput, TaskPriority, TaskStatus } from "./types.js";
 
-export type { ProductivityStats } from "./productivity.js";
+export type { ProductivityStats, StatsOptions } from "./productivity.js";
 
 export interface TaskFilters {
   status?: TaskStatus;
@@ -35,8 +38,10 @@ export interface TaskStore {
   /** Trashed tasks, newest first. */
   listTrash(userId: number): Promise<Task[]>;
   seedIfEmpty(userId: number, tasks: TaskInput[]): Promise<void>;
-  /** Per-day completions for the last `days` days, plus the current streak. */
-  stats(userId: number, days: number): Promise<ProductivityStats>;
+  /** Per-day completions for the last `days` days, plus the current streak.
+   *  `options.today`/`options.timeZone` are the client's local date and
+   *  timezone; without them the server falls back to its own UTC date. */
+  stats(userId: number, days: number, options?: StatsOptions): Promise<ProductivityStats>;
 }
 
 /** In-memory store used when DATABASE_URL is not set (local dev and tests). */
@@ -158,16 +163,21 @@ export class MemoryTaskStore implements TaskStore {
     }
   }
 
-  async stats(userId: number, days: number): Promise<ProductivityStats> {
+  async stats(userId: number, days: number, options: StatsOptions = {}): Promise<ProductivityStats> {
     const mine = this.tasks.filter(
       (t) => t.userId === userId && t.completedAt !== null && t.deletedAt === null,
     );
+    const timeZone = options.timeZone && isValidTimeZone(options.timeZone) ? options.timeZone : undefined;
     const counts = new Map<string, number>();
     for (const t of mine) {
-      const date = (t.completedAt as string).slice(0, 10);
+      // Bucket by the completion's local date in the client's timezone,
+      // not the UTC date of the stored timestamp.
+      const date = timeZone
+        ? localDateInTimeZone(t.completedAt as string, timeZone)
+        : (t.completedAt as string).slice(0, 10);
       counts.set(date, (counts.get(date) ?? 0) + 1);
     }
-    const today = new Date().toISOString().slice(0, 10);
+    const today = options.today ?? new Date().toISOString().slice(0, 10);
     return {
       days: buildDaySeries(counts, days, today),
       streak: computeStreak([...counts.keys()], today),
@@ -348,14 +358,19 @@ export class PgTaskStore implements TaskStore {
     }
   }
 
-  async stats(userId: number, days: number): Promise<ProductivityStats> {
+  async stats(userId: number, days: number, options: StatsOptions = {}): Promise<ProductivityStats> {
+    const timeZone =
+      options.timeZone && isValidTimeZone(options.timeZone) ? options.timeZone : "UTC";
+    const today = options.today ?? new Date().toISOString().slice(0, 10);
+    // Group by the completion's local date in the client's timezone, and
+    // window the series on the client's local "today", not the server's.
     const { rows } = await this.pool.query(
-      `SELECT completed_at::date AS date, COUNT(*) AS completed
+      `SELECT (completed_at AT TIME ZONE $3)::date AS date, COUNT(*) AS completed
        FROM tasks
        WHERE user_id = $1 AND completed_at IS NOT NULL AND deleted_at IS NULL
-         AND completed_at >= CURRENT_DATE - ($2::int - 1) * INTERVAL '1 day'
-       GROUP BY completed_at::date`,
-      [userId, days],
+         AND (completed_at AT TIME ZONE $3)::date >= ($4::date - ($2::int - 1))
+       GROUP BY (completed_at AT TIME ZONE $3)::date`,
+      [userId, days, timeZone, today],
     );
     const counts = new Map<string, number>();
     for (const row of rows as { date: Date; completed: string }[]) {
@@ -365,7 +380,6 @@ export class PgTaskStore implements TaskStore {
       "SELECT COUNT(*) AS count FROM tasks WHERE user_id = $1 AND completed_at IS NOT NULL AND deleted_at IS NULL",
       [userId],
     );
-    const today = new Date().toISOString().slice(0, 10);
     return {
       days: buildDaySeries(counts, days, today),
       streak: computeStreak([...counts.keys()], today),

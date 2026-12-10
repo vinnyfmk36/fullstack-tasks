@@ -6,6 +6,7 @@ import {
   buildDaySeries,
   computeStreak,
   lastNDays,
+  localDateInTimeZone,
 } from "./productivity.js";
 
 describe("productivity helpers", () => {
@@ -54,6 +55,27 @@ describe("task store productivity stats", () => {
     expect(todayCount?.completed).toBe(3);
     expect(stats.streak).toBe(1);
     expect(stats.totalCompleted).toBe(3);
+  });
+
+  it("buckets completions by the client's local date, not UTC", async () => {
+    // 01:00 UTC is still the previous evening in Sao Paulo.
+    expect(localDateInTimeZone("2026-12-11T01:00:00.000Z", "America/Sao_Paulo")).toBe(
+      "2026-12-10",
+    );
+    expect(localDateInTimeZone("2026-12-11T01:00:00.000Z", "UTC")).toBe("2026-12-11");
+
+    const tasks = new MemoryTaskStore();
+    const users = new MemoryUserStore();
+    const user = await users.create("ana@example.com", "hash");
+    await tasks.create(user.id, { title: "Done late", status: "done" });
+    const localToday = localDateInTimeZone(new Date().toISOString(), "America/Sao_Paulo");
+    const stats = await tasks.stats(user.id, 14, {
+      today: localToday,
+      timeZone: "America/Sao_Paulo",
+    });
+    expect(stats.days[stats.days.length - 1].date).toBe(localToday);
+    expect(stats.days.find((d) => d.date === localToday)?.completed).toBe(1);
+    expect(stats.streak).toBe(1);
   });
 
   it("clears completedAt when a task leaves done, and the stats follow", async () => {

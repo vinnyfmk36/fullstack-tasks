@@ -371,6 +371,39 @@ describe("fullstack-tasks API", () => {
     expect(short.body.days).toHaveLength(3);
   });
 
+  it("ends the stats series on the client's local today, not the server's UTC day", async () => {
+    const { app, token } = await authedApp();
+    const one = await request(app).post("/api/tasks").set(auth(token)).send({ title: "One" });
+    await request(app)
+      .patch(`/api/tasks/${one.body.id as number}`)
+      .set(auth(token))
+      .send({ status: "done" });
+
+    // A client in Sao Paulo whose local date is 2026-12-10 while the
+    // server is already on 2026-12-11 UTC gets a series ending Dec 10.
+    const stats = await request(app)
+      .get("/api/tasks/stats?days=3&today=2026-12-10&tz=America/Sao_Paulo")
+      .set(auth(token));
+    expect(stats.status).toBe(200);
+    expect(stats.body.days.map((d: { date: string }) => d.date)).toEqual([
+      "2026-12-08",
+      "2026-12-09",
+      "2026-12-10",
+    ]);
+  });
+
+  it("rejects a bad today or timezone on /api/tasks/stats", async () => {
+    const { app, token } = await authedApp();
+    const badToday = await request(app)
+      .get("/api/tasks/stats?today=10-12-2026")
+      .set(auth(token));
+    expect(badToday.status).toBe(400);
+    const badTz = await request(app)
+      .get("/api/tasks/stats?tz=Not/AZone")
+      .set(auth(token));
+    expect(badTz.status).toBe(400);
+  });
+
   it("moves a deleted task to the trash, restores it, then deletes it forever", async () => {
     const { app, token } = await authedApp();
     const parent = await request(app)

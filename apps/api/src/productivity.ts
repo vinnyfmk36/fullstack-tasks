@@ -13,6 +13,36 @@ export interface ProductivityStats {
   totalCompleted: number;
 }
 
+/** Options for stats(): the client's local "today" and timezone. The
+ *  server runs in UTC, so without them a completion at 22:00 in
+ *  America/Sao_Paulo (01:00 UTC) would land on the wrong day. */
+export interface StatsOptions {
+  /** The client's local date as "YYYY-MM-DD". */
+  today?: string;
+  /** The client's IANA timezone, e.g. "America/Sao_Paulo". */
+  timeZone?: string;
+}
+
+/** "YYYY-MM-DD" for an ISO timestamp in the given IANA timezone. */
+export function localDateInTimeZone(iso: string, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date(iso));
+}
+
+/** True when the string names a timezone Intl understands. */
+export function isValidTimeZone(timeZone: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** "2026-12-10" shifted by n days. Handles month and year rollover. */
 export function addDays(date: string, n: number): string {
   const [year, month, day] = date.split("-").map(Number);
