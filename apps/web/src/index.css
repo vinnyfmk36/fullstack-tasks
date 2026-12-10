@@ -4,8 +4,8 @@
 
 body {
   margin: 0;
-  color: #1f2937;
-  background: #f6f7f9;
+  color: #25221e;
+  background: #fefdfc;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   line-height: 1.5;
 }
@@ -27,26 +27,42 @@ select {
   font: inherit;
 }
 
-/* Dark header bar */
+/* White header with original logo mark */
 .app-header {
-  background: #111827;
-  color: #f9fafb;
-  padding: 1.5rem 1rem;
+  background: #ffffff;
+  border-bottom: 1px solid #eae9e8;
+  padding: 1rem;
 }
 
 .app-header-inner {
   max-width: 720px;
   margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.logo-mark {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: #e34432;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
 }
 
 .app-header h1 {
-  margin-bottom: 0.25rem;
+  margin-bottom: 0;
   font-size: 1.5rem;
+  color: #25221e;
 }
 
 .app-header p {
   margin-bottom: 0;
-  color: #d1d5db;
+  color: #6f6d6a;
   font-size: 0.95rem;
 }
 
@@ -59,8 +75,8 @@ select {
 
 .card {
   background: #fff;
-  border: 1px solid #e5e7eb;
-  border-radius: 10px;
+  border: 1px solid #eae9e8;
+  border-radius: 8px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
   padding: 1.25rem;
   margin-bottom: 1.25rem;
@@ -76,6 +92,7 @@ select {
   margin-bottom: 0.35rem;
   font-weight: 600;
   font-size: 0.9rem;
+  color: #25221e;
 }
 
 .field input,
@@ -85,19 +102,19 @@ select {
   display: block;
   width: 100%;
   padding: 0.55rem 0.65rem;
-  border: 1px solid #d1d5db;
+  border: 1px solid #eae9e8;
   border-radius: 8px;
   background: #fff;
-  color: #1f2937;
+  color: #25221e;
 }
 
 .field input:focus,
 .field select:focus,
 .filters input:focus,
 .filters select:focus {
-  outline: 2px solid #2563eb;
+  outline: 2px solid #e34432;
   outline-offset: 1px;
-  border-color: #2563eb;
+  border-color: #e34432;
 }
 
 /* Filters: three stacked fields on narrow screens, side by side on wider */
@@ -128,30 +145,30 @@ select {
 }
 
 .btn-primary {
-  background: #2563eb;
+  background: #e34432;
   color: #fff;
 }
 
 .btn-primary:hover {
-  background: #1d4ed8;
+  background: #d1453b;
 }
 
 .btn-danger {
-  background: #f9fafb;
-  color: #374151;
-  border-color: #d1d5db;
+  background: #fefdfc;
+  color: #6f6d6a;
+  border-color: #eae9e8;
   padding: 0.4rem 0.75rem;
   font-weight: 500;
 }
 
 .btn-danger:hover {
-  background: #f3f4f6;
+  background: #fdf0e4;
 }
 
 .error {
-  color: #b91c1c;
-  background: #fef2f2;
-  border: 1px solid #fecaca;
+  color: #d1453b;
+  background: #fbe5e2;
+  border: 1px solid #f5c6bf;
   border-radius: 8px;
   padding: 0.6rem 0.8rem;
 }
@@ -165,8 +182,8 @@ select {
 
 .task-card {
   background: #fff;
-  border: 1px solid #e5e7eb;
-  border-radius: 10px;
+  border: 1px solid #eae9e8;
+  border-radius: 8px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
   padding: 1rem 1.1rem;
   margin-bottom: 0.75rem;
@@ -180,20 +197,49 @@ select {
   cursor: pointer;
 }
 
-.task-title input[type="checkbox"] {
-  width: 1.1rem;
-  height: 1.1rem;
+/* Round checkbox, border in the task's priority color; filled red when done */
+.task-checkbox {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 1.25rem;
+  height: 1.25rem;
   flex-shrink: 0;
-  accent-color: #2563eb;
+  margin: 0;
+  border-radius: 50%;
+  border: 2px solid #6f6d6a;
+  background: #fff;
+  cursor: pointer;
+}
+
+.task-checkbox.checkbox-high {
+  border-color: #e34432;
+}
+
+.task-checkbox.checkbox-medium {
+  border-color: #246fe0;
+}
+
+.task-checkbox.checkbox-low {
+  border-color: #eb8909;
+}
+
+.task-checkbox:checked {
+  background-color: #e34432;
+  border-color: #e34432;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M4 10.5l4 4 8-9' fill='none' stroke='%23ffffff' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-size: 0.9rem 0.9rem;
+  background-position: center;
+  background-repeat: no-repeat;
 }
 
 .task-title strong {
   font-weight: 650;
+  color: #25221e;
 }
 
 .task-title strong.done {
   text-decoration: line-through;
-  color: #6b7280;
+  color: #6f6d6a;
 }
 
 .task-meta {
@@ -206,17 +252,18 @@ select {
 
 .task-meta select {
   padding: 0.4rem 0.5rem;
-  border: 1px solid #d1d5db;
+  border: 1px solid #eae9e8;
   border-radius: 8px;
   background: #fff;
+  color: #25221e;
 }
 
 .task-description {
   margin: 0.6rem 0 0;
-  color: #4b5563;
+  color: #6f6d6a;
 }
 
-/* Small pills / badges */
+/* Small pills / badges, tinted with the priority color */
 .pill {
   display: inline-block;
   padding: 0.15rem 0.6rem;
@@ -227,24 +274,24 @@ select {
 }
 
 .pill-low {
-  background: #f0fdf4;
-  color: #15803d;
-  border: 1px solid #bbf7d0;
+  background: #fdf3e3;
+  color: #b96a06;
+  border: 1px solid #f6d9a8;
 }
 
 .pill-medium {
-  background: #eff6ff;
-  color: #1d4ed8;
-  border: 1px solid #bfdbfe;
+  background: #eaf2fe;
+  color: #246fe0;
+  border: 1px solid #c6dbfa;
 }
 
 .pill-high {
-  background: #fef2f2;
-  color: #b91c1c;
-  border: 1px solid #fecaca;
+  background: #fbe5e2;
+  color: #d1453b;
+  border: 1px solid #f5c6bf;
 }
 
 .empty-state {
-  color: #6b7280;
+  color: #6f6d6a;
   margin: 0;
 }

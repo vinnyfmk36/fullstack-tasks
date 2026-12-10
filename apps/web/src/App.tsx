@@ -74,8 +74,21 @@ export function App() {
     <>
       <header className="app-header">
         <div className="app-header-inner">
-          <h1>fullstack-tasks</h1>
-          <p>A small task manager. No login in v1 — tasks are shared with anyone who can reach the API.</p>
+          <span className="logo-mark" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+              <path
+                d="M4 10.5l4 4 8-9"
+                stroke="#ffffff"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </span>
+          <div>
+            <h1>fullstack-tasks</h1>
+            <p>A small task manager. No login in v1 — tasks are shared with anyone who can reach the API.</p>
+          </div>
         </div>
       </header>
       <main className="app">
