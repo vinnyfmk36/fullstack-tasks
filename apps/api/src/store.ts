@@ -1,5 +1,5 @@
 import { Pool } from "pg";
-import type { Task, TaskInput, TaskPriority, TaskStatus } from "./types.js";
+import type { RepeatRule, Task, TaskInput, TaskPriority, TaskStatus } from "./types.js";
 
 export interface TaskFilters {
   status?: TaskStatus;
@@ -54,6 +54,9 @@ export class MemoryTaskStore implements TaskStore {
       description: input.description ?? null,
       status: input.status ?? "todo",
       priority: input.priority ?? "medium",
+      dueDate: input.dueDate ?? null,
+      parentId: input.parentId ?? null,
+      repeat: input.repeat ?? "none",
       createdAt: now,
       updatedAt: now,
     };
@@ -68,13 +71,28 @@ export class MemoryTaskStore implements TaskStore {
     if (input.description !== undefined) task.description = input.description;
     if (input.status !== undefined) task.status = input.status;
     if (input.priority !== undefined) task.priority = input.priority;
+    if (input.dueDate !== undefined) task.dueDate = input.dueDate;
+    if (input.parentId !== undefined) task.parentId = input.parentId;
+    if (input.repeat !== undefined) task.repeat = input.repeat;
     task.updatedAt = new Date().toISOString();
     return stripOwner(task);
   }
 
   async remove(userId: number, id: number): Promise<boolean> {
     const before = this.tasks.length;
-    this.tasks = this.tasks.filter((t) => !(t.userId === userId && t.id === id));
+    // Deleting a parent also deletes its subtasks, like the database does.
+    const ids = new Set([id]);
+    let grew = true;
+    while (grew) {
+      grew = false;
+      for (const t of this.tasks) {
+        if (t.parentId !== null && ids.has(t.parentId) && !ids.has(t.id)) {
+          ids.add(t.id);
+          grew = true;
+        }
+      }
+    }
+    this.tasks = this.tasks.filter((t) => !(t.userId === userId && ids.has(t.id)));
     return this.tasks.length < before;
   }
 
@@ -91,16 +109,25 @@ function stripOwner(task: Task & { userId: number }): Task {
 }
 
 function rowToTask(row: Record<string, unknown>): Task {
+  // pg returns DATE columns as Date objects (midnight UTC); keep only the date part.
+  const due = row.due_date as Date | string | null;
+  const dueDate = due instanceof Date ? due.toISOString().slice(0, 10) : (due ?? null);
   return {
     id: row.id as number,
     title: row.title as string,
     description: (row.description as string | null) ?? null,
     status: row.status as TaskStatus,
     priority: row.priority as TaskPriority,
+    dueDate,
+    parentId: (row.parent_id as number | null) ?? null,
+    repeat: (row.repeat as RepeatRule) ?? "none",
     createdAt: (row.created_at as Date).toISOString(),
     updatedAt: (row.updated_at as Date).toISOString(),
   };
 }
+
+const TASK_COLUMNS =
+  "id, title, description, status, priority, due_date, parent_id, repeat, created_at, updated_at";
 
 /** PostgreSQL store. Plain SQL, no ORM. Tables are created by migrations 001 and 002. */
 export class PgTaskStore implements TaskStore {
@@ -122,7 +149,7 @@ export class PgTaskStore implements TaskStore {
       conditions.push(`(title ILIKE $${values.length} OR description ILIKE $${values.length})`);
     }
     const { rows } = await this.pool.query(
-      `SELECT id, title, description, status, priority, created_at, updated_at
+      `SELECT ${TASK_COLUMNS}
        FROM tasks WHERE ${conditions.join(" AND ")} ORDER BY id DESC`,
       values,
     );
@@ -131,7 +158,7 @@ export class PgTaskStore implements TaskStore {
 
   async get(userId: number, id: number): Promise<Task | null> {
     const { rows } = await this.pool.query(
-      "SELECT id, title, description, status, priority, created_at, updated_at FROM tasks WHERE id = $1 AND user_id = $2",
+      `SELECT ${TASK_COLUMNS} FROM tasks WHERE id = $1 AND user_id = $2`,
       [id, userId],
     );
     return rows.length ? rowToTask(rows[0]) : null;
@@ -139,10 +166,19 @@ export class PgTaskStore implements TaskStore {
 
   async create(userId: number, input: TaskInput): Promise<Task> {
     const { rows } = await this.pool.query(
-      `INSERT INTO tasks (user_id, title, description, status, priority)
-       VALUES ($1, $2, $3, $4, $5)
-       RETURNING id, title, description, status, priority, created_at, updated_at`,
-      [userId, input.title, input.description ?? null, input.status ?? "todo", input.priority ?? "medium"],
+      `INSERT INTO tasks (user_id, title, description, status, priority, due_date, parent_id, repeat)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       RETURNING ${TASK_COLUMNS}`,
+      [
+        userId,
+        input.title,
+        input.description ?? null,
+        input.status ?? "todo",
+        input.priority ?? "medium",
+        input.dueDate ?? null,
+        input.parentId ?? null,
+        input.repeat ?? "none",
+      ],
     );
     return rowToTask(rows[0]);
   }
@@ -152,14 +188,18 @@ export class PgTaskStore implements TaskStore {
     if (!current) return null;
     const { rows } = await this.pool.query(
       `UPDATE tasks
-       SET title = $1, description = $2, status = $3, priority = $4, updated_at = now()
-       WHERE id = $5 AND user_id = $6
-       RETURNING id, title, description, status, priority, created_at, updated_at`,
+       SET title = $1, description = $2, status = $3, priority = $4, due_date = $5,
+           parent_id = $6, repeat = $7, updated_at = now()
+       WHERE id = $8 AND user_id = $9
+       RETURNING ${TASK_COLUMNS}`,
       [
         input.title ?? current.title,
         input.description !== undefined ? input.description : current.description,
         input.status ?? current.status,
         input.priority ?? current.priority,
+        input.dueDate !== undefined ? input.dueDate : current.dueDate,
+        input.parentId !== undefined ? input.parentId : current.parentId,
+        input.repeat !== undefined ? input.repeat : current.repeat,
         id,
         userId,
       ],

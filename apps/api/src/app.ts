@@ -2,6 +2,7 @@ import cors from "cors";
 import express, { type Express } from "express";
 import { getJwtSecret, requireAuth } from "./auth.js";
 import { authRouter } from "./routes/auth.js";
+import { demoRouter } from "./routes/demo.js";
 import { createStore, type TaskStore } from "./store.js";
 import { tasksRouter } from "./routes/tasks.js";
 import { createUserStore, type UserStore } from "./users.js";
@@ -18,6 +19,8 @@ export function createApp(
     res.json({ status: "ok" });
   });
   app.use("/api/auth", authRouter(userStore, jwtSecret));
+  // One-click demo: creates/seeds the shared demo account and returns a token.
+  app.use("/api/auth/demo", demoRouter(userStore, store, jwtSecret));
   // Tasks are private: every /api/tasks route requires a Bearer token,
   // and the store only ever returns the logged-in user's tasks.
   app.use("/api/tasks", requireAuth(jwtSecret), tasksRouter(store));

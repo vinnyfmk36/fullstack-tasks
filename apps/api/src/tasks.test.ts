@@ -149,4 +149,176 @@ describe("fullstack-tasks API", () => {
     const res = await request(app).get("/api/tasks/999").set(auth(token));
     expect(res.status).toBe(404);
   });
+
+  it("stores an optional due date and returns it as YYYY-MM-DD", async () => {
+    const { app, token } = await authedApp();
+    const created = await request(app)
+      .post("/api/tasks")
+      .set(auth(token))
+      .send({ title: "Pay the bill", dueDate: "2026-12-31" });
+    expect(created.status).toBe(201);
+    expect(created.body.dueDate).toBe("2026-12-31");
+
+    // Old tasks without a due date still work: dueDate comes back null.
+    const noDue = await request(app).post("/api/tasks").set(auth(token)).send({ title: "No date" });
+    expect(noDue.status).toBe(201);
+    expect(noDue.body.dueDate).toBeNull();
+  });
+
+  it("updates and clears a due date with PATCH", async () => {
+    const { app, token } = await authedApp();
+    const created = await request(app)
+      .post("/api/tasks")
+      .set(auth(token))
+      .send({ title: "Dated", dueDate: "2026-12-31" });
+    const id = created.body.id as number;
+
+    const updated = await request(app)
+      .patch(`/api/tasks/${id}`)
+      .set(auth(token))
+      .send({ dueDate: "2027-01-15" });
+    expect(updated.status).toBe(200);
+    expect(updated.body.dueDate).toBe("2027-01-15");
+
+    const cleared = await request(app)
+      .patch(`/api/tasks/${id}`)
+      .set(auth(token))
+      .send({ dueDate: null });
+    expect(cleared.status).toBe(200);
+    expect(cleared.body.dueDate).toBeNull();
+  });
+
+  it("rejects an invalid due date", async () => {
+    const { app, token } = await authedApp();
+    const badFormat = await request(app)
+      .post("/api/tasks")
+      .set(auth(token))
+      .send({ title: "Bad", dueDate: "31/12/2026" });
+    expect(badFormat.status).toBe(400);
+    const badDay = await request(app)
+      .post("/api/tasks")
+      .set(auth(token))
+      .send({ title: "Bad", dueDate: "2026-02-30" });
+    expect(badDay.status).toBe(400);
+  });
+
+  it("loads the starter tasks into an empty account, and only once", async () => {
+    const { app, token } = await authedApp();
+    const first = await request(app).post("/api/tasks/seed").set(auth(token));
+    expect(first.status).toBe(201);
+    expect(first.body).toHaveLength(3);
+
+    // The list is no longer empty, so a second seed changes nothing.
+    const second = await request(app).post("/api/tasks/seed").set(auth(token));
+    expect(second.status).toBe(201);
+    expect(second.body).toHaveLength(3);
+  });
+
+  it("creates subtasks under a top-level task and deletes them with it", async () => {
+    const { app, token } = await authedApp();
+    const parent = await request(app)
+      .post("/api/tasks")
+      .set(auth(token))
+      .send({ title: "Big task" });
+    const parentId = parent.body.id as number;
+
+    const child = await request(app)
+      .post("/api/tasks")
+      .set(auth(token))
+      .send({ title: "Small step", parentId });
+    expect(child.status).toBe(201);
+    expect(child.body.parentId).toBe(parentId);
+
+    const listed = await request(app).get("/api/tasks").set(auth(token));
+    expect(listed.body).toHaveLength(2);
+
+    // Deleting the parent deletes the subtask too.
+    const removed = await request(app).delete(`/api/tasks/${parentId}`).set(auth(token));
+    expect(removed.status).toBe(204);
+    const after = await request(app).get("/api/tasks").set(auth(token));
+    expect(after.body).toHaveLength(0);
+  });
+
+  it("rejects a subtask under another subtask or under someone else's task", async () => {
+    const { app, token } = await authedApp();
+    const parent = await request(app)
+      .post("/api/tasks")
+      .set(auth(token))
+      .send({ title: "Big task" });
+    const parentId = parent.body.id as number;
+    const child = await request(app)
+      .post("/api/tasks")
+      .set(auth(token))
+      .send({ title: "Step", parentId });
+    const childId = child.body.id as number;
+
+    const grandchild = await request(app)
+      .post("/api/tasks")
+      .set(auth(token))
+      .send({ title: "Too deep", parentId: childId });
+    expect(grandchild.status).toBe(400);
+
+    const missing = await request(app)
+      .post("/api/tasks")
+      .set(auth(token))
+      .send({ title: "Orphan", parentId: 9999 });
+    expect(missing.status).toBe(400);
+  });
+
+  it("creates the next occurrence when a repeating task is marked done", async () => {
+    const { app, token } = await authedApp();
+    const created = await request(app)
+      .post("/api/tasks")
+      .set(auth(token))
+      .send({ title: "Water the plants", dueDate: "2026-12-10", repeat: "daily" });
+    const id = created.body.id as number;
+
+    const done = await request(app)
+      .patch(`/api/tasks/${id}`)
+      .set(auth(token))
+      .send({ status: "done" });
+    expect(done.status).toBe(200);
+    expect(done.body.status).toBe("done");
+
+    const listed = await request(app).get("/api/tasks").set(auth(token));
+    expect(listed.body).toHaveLength(2);
+    const next = (listed.body as { status: string; dueDate: string; repeat: string }[]).find(
+      (t) => t.status === "todo",
+    );
+    expect(next?.dueDate).toBe("2026-12-11");
+    expect(next?.repeat).toBe("daily");
+  });
+
+  it("does not repeat a task without a due date or with repeat none", async () => {
+    const { app, token } = await authedApp();
+    const noDate = await request(app)
+      .post("/api/tasks")
+      .set(auth(token))
+      .send({ title: "Daily, no date", repeat: "daily" });
+    await request(app)
+      .patch(`/api/tasks/${noDate.body.id as number}`)
+      .set(auth(token))
+      .send({ status: "done" });
+
+    const plain = await request(app)
+      .post("/api/tasks")
+      .set(auth(token))
+      .send({ title: "Plain", dueDate: "2026-12-10" });
+    await request(app)
+      .patch(`/api/tasks/${plain.body.id as number}`)
+      .set(auth(token))
+      .send({ status: "done" });
+
+    const listed = await request(app).get("/api/tasks").set(auth(token));
+    expect(listed.body).toHaveLength(2);
+  });
+
+  it("rejects an invalid repeat rule", async () => {
+    const { app, token } = await authedApp();
+    const res = await request(app)
+      .post("/api/tasks")
+      .set(auth(token))
+      .send({ title: "Bad repeat", repeat: "hourly" });
+    expect(res.status).toBe(400);
+  });
 });

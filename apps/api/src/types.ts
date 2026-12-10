@@ -1,5 +1,7 @@
 export type TaskStatus = "todo" | "in_progress" | "done";
 export type TaskPriority = "low" | "medium" | "high";
+/** How a task repeats after it is marked done: "none" means it does not repeat. */
+export type RepeatRule = "none" | "daily" | "weekly" | "monthly";
 
 export interface Task {
   id: number;
@@ -7,6 +9,11 @@ export interface Task {
   description: string | null;
   status: TaskStatus;
   priority: TaskPriority;
+  /** Optional due date as "YYYY-MM-DD" (local calendar date), or null. */
+  dueDate: string | null;
+  /** Id of the parent task when this is a subtask, or null. One level only. */
+  parentId: number | null;
+  repeat: RepeatRule;
   createdAt: string;
   updatedAt: string;
 }
@@ -16,6 +23,9 @@ export interface TaskInput {
   description?: string | null;
   status?: TaskStatus;
   priority?: TaskPriority;
+  dueDate?: string | null;
+  parentId?: number | null;
+  repeat?: RepeatRule;
 }
 
 export const STATUSES: TaskStatus[] = ["todo", "in_progress", "done"];
@@ -31,6 +41,23 @@ export function isStatus(value: unknown): value is TaskStatus {
 
 export function isPriority(value: unknown): value is TaskPriority {
   return typeof value === "string" && (PRIORITIES as string[]).includes(value);
+}
+
+export const REPEAT_RULES: RepeatRule[] = ["none", "daily", "weekly", "monthly"];
+
+export function isRepeatRule(value: unknown): value is RepeatRule {
+  return typeof value === "string" && (REPEAT_RULES as string[]).includes(value);
+}
+
+/** A valid due date is "YYYY-MM-DD" and a real calendar date, or null (no due date). */
+export function isDueDate(value: unknown): value is string | null {
+  if (value === null) return true;
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+  );
 }
 
 export interface User {
