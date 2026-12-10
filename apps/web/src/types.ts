@@ -13,6 +13,30 @@ export interface Task {
   repeat: RepeatRule;
   createdAt: string;
   updatedAt: string;
+  /** When the task was finished (ISO timestamp), or null while unfinished. */
+  completedAt: string | null;
+  /** When the task was moved to the trash (ISO timestamp), or null while live. */
+  deletedAt: string | null;
+}
+
+/** One day of completions for the productivity chart. */
+export interface DayCount {
+  date: string;
+  completed: number;
+}
+
+export interface ProductivityStats {
+  days: DayCount[];
+  /** Consecutive days with at least one completion. */
+  streak: number;
+  totalCompleted: number;
+}
+
+/** The logged-in user's public profile. */
+export interface PublicUser {
+  id: number;
+  email: string;
+  displayName: string | null;
 }
 
 export const STATUS_LABELS: Record<TaskStatus, string> = {

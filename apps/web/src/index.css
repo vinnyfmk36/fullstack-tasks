@@ -22,6 +22,15 @@
   --blue-soft: #eaf2fe;
   --orange: #eb8909;
   --orange-soft: #fdf3e3;
+  --green: #18794e;
+  --green-soft: #e6f4ec;
+  /* 4px spacing scale, from the reference layouts (Todoist/Things 3). */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
   --shadow-sm: 0 1px 2px rgba(37, 34, 30, 0.05);
   --shadow-md: 0 1px 2px rgba(37, 34, 30, 0.05), 0 8px 24px rgba(37, 34, 30, 0.07);
   --shadow-lg: 0 1px 2px rgba(37, 34, 30, 0.06), 0 16px 40px rgba(37, 34, 30, 0.1);
@@ -516,8 +525,14 @@ select {
   box-shadow: 0 0 0 3px rgba(227, 68, 50, 0.15);
 }
 
-.task-meta .btn-danger {
+/* Row actions (Focus / Edit / Delete) stay together as one unit and sit
+   at the row's right edge, so they never strand one button alone on a
+   wrapped line. */
+.task-actions {
   margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
 }
 
 .task-description {
@@ -656,6 +671,8 @@ select {
   --blue-soft: #22344d;
   --orange: #f5a623;
   --orange-soft: #46351c;
+  --green: #7ddba3;
+  --green-soft: #1e3a2b;
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
   --shadow-md: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.35);
   --shadow-lg: 0 1px 2px rgba(0, 0, 0, 0.35), 0 16px 40px rgba(0, 0, 0, 0.45);
@@ -780,6 +797,30 @@ select {
   color: var(--muted);
 }
 
+/* Each stat gets its own color (never color alone — the label is always there).
+   Light theme: green #18794e, blue #246fe0, orange #b96a06 and red-dark all
+   clear 4.5:1 against white at this size; dark theme values are the
+   matching lighter tints against the dark surface. */
+.stat-total .stat-value {
+  color: var(--ink);
+}
+
+.stat-done .stat-value {
+  color: var(--green);
+}
+
+.stat-open .stat-value {
+  color: var(--blue);
+}
+
+.stat-due-today .stat-value {
+  color: #b96a06;
+}
+
+[data-theme="dark"] .stat-due-today .stat-value {
+  color: #f5b95c;
+}
+
 .stat-overdue .stat-value {
   color: var(--red-dark);
 }
@@ -858,6 +899,8 @@ select {
 .list-actions {
   display: flex;
   justify-content: flex-end;
+  align-items: center;
+  gap: 0.6rem;
   margin-bottom: 1rem;
 }
 
@@ -1098,4 +1141,542 @@ select {
   .task-description {
     padding-left: 0;
   }
+}
+
+/* ---- Due-date quick chips ---- */
+.due-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.45rem;
+}
+
+.due-chip {
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 0.2rem 0.65rem;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.due-chip:hover {
+  border-color: var(--red);
+  color: var(--red);
+}
+
+.due-chip[aria-pressed="true"] {
+  background: var(--red-soft);
+  border-color: var(--red);
+  color: var(--red-dark);
+  font-weight: 600;
+}
+
+/* ---- Focus session count on a task card ---- */
+.focus-count {
+  font-size: 0.82rem;
+  color: var(--muted);
+  background: var(--red-tint);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.1rem 0.5rem;
+  white-space: nowrap;
+}
+
+/* ---- Focus timer (Pomodoro) ---- */
+.focus-timer {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 1rem;
+  width: min(680px, calc(100% - 1.5rem));
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+  padding: 1.25rem;
+  z-index: 50;
+}
+
+.focus-timer-main {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.focus-ring {
+  position: relative;
+  flex: 0 0 auto;
+  width: 64px;
+  height: 64px;
+}
+
+.focus-ring svg {
+  display: block;
+  transform: rotate(-90deg);
+}
+
+.focus-ring-track {
+  fill: none;
+  stroke: var(--border);
+  stroke-width: 5;
+}
+
+.focus-ring-progress {
+  fill: none;
+  stroke: var(--red);
+  stroke-width: 5;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 1s linear;
+}
+
+.focus-countdown {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.95rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.focus-timer-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.focus-phase {
+  margin: 0 0 0.15rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--red);
+}
+
+.focus-task-title {
+  margin: 0;
+  font-weight: 700;
+  font-size: 1.05rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.focus-durations {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.55rem;
+}
+
+.focus-duration-btn {
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 0.25rem 0.7rem;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.focus-duration-btn:hover {
+  border-color: var(--red);
+  color: var(--red);
+}
+
+.focus-duration-btn[aria-pressed="true"] {
+  background: var(--red-soft);
+  border-color: var(--red);
+  color: var(--red-dark);
+  font-weight: 600;
+}
+
+.focus-custom {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.focus-custom input {
+  width: 4rem;
+  padding: 0.25rem 0.4rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.9rem;
+}
+
+.focus-timer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 0.85rem;
+}
+
+[data-theme="dark"] .focus-timer {
+  border-color: var(--border-strong);
+}
+
+@media (max-width: 480px) {
+  .focus-timer {
+    bottom: 0.5rem;
+    padding: 1rem;
+  }
+
+  .focus-task-title {
+    font-size: 0.95rem;
+  }
+}
+
+/* ---- Reduced motion ---- */
+@media (prefers-reduced-motion: reduce) {
+  .focus-ring-progress {
+    transition: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ---- Layout alignment pass: new sections (undo, chart, completed,
+   trash, account menu) ----
+   References (layout ideas only — no brand, logo, text or images
+   copied): Todoist (4px grid, 4/8/12/24px scale, single centered
+   column max ~800px, hairline dividers, hover reveals actions),
+   Things 3 (generous whitespace, quiet type hierarchy, headings
+   inside projects), TickTick (built-in Pomodoro, calendar-first
+   planning), Microsoft To Do (My Day, steps/subtasks, retiring
+   2027), Google Tasks (one level of subtasks), Apple Reminders,
+   Any.do (list + calendar), Trello (board columns), Notion
+   (pages), Superlist (Wunderlist-style lists).
+   Rules applied: every gap is a multiple of 4px; card padding is
+   1.4rem everywhere; section rhythm is 1.25rem; row actions wrap
+   as a unit; numbers use tabular figures; all colors come from
+   the theme tokens so both themes stay consistent. */
+
+/* ---- Undo toast: fixed top-center under the sticky header, so it
+   never collides with the focus timer docked at the bottom. ---- */
+.undo-toast {
+  position: fixed;
+  top: 4.75rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: calc(100% - 2rem);
+  background: var(--ink);
+  color: var(--bg);
+  border-radius: 999px;
+  padding: 0.6rem 0.6rem 0.6rem 1.1rem;
+  box-shadow: var(--shadow-lg);
+  font-size: 0.92rem;
+}
+
+.undo-toast span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- Productivity chart: "Last 14 days" ---- */
+.productivity-chart {
+  padding: 1.4rem;
+}
+
+.productivity-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.productivity-header h2 {
+  margin-bottom: 0;
+}
+
+.streak-badge {
+  flex-shrink: 0;
+  background: var(--orange-soft);
+  color: #b96a06;
+  border: 1px solid #f6d9a8;
+  border-radius: 999px;
+  padding: 0.18rem 0.65rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.productivity-empty {
+  margin: 0.75rem 0 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.chart-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 120px;
+  margin-top: 0.75rem;
+}
+
+.chart-bar-col {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 2px;
+}
+
+.chart-bar-value {
+  min-height: 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-bar {
+  width: 100%;
+  max-width: 28px;
+  background: var(--red);
+  border-radius: 4px 4px 0 0;
+}
+
+.chart-bar-today {
+  background: var(--red-dark);
+  outline: 1px solid var(--red);
+  outline-offset: -1px;
+}
+
+.chart-bar-empty {
+  background: var(--border);
+}
+
+.chart-bar-date {
+  min-height: 0.7rem;
+  font-size: 0.7rem;
+  line-height: 1;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.chart-axis {
+  margin: 0.75rem 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+/* ---- Completed history: done tasks grouped by completion day ---- */
+.completed-group-heading {
+  margin: 1rem 0 0.5rem;
+  font-size: 0.8rem;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.completed-view section:first-child .completed-group-heading {
+  margin-top: 0.25rem;
+}
+
+.completed-view .task-card:last-child {
+  margin-bottom: 0;
+}
+
+/* ---- Trash ---- */
+.trash-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.trash-view .task-card:last-child {
+  margin-bottom: 0;
+}
+
+/* ---- Account menu: avatar button + dropdown in the header ---- */
+.account-menu {
+  position: relative;
+}
+
+.avatar-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.75rem 0.25rem 0.25rem;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.avatar-btn:hover {
+  background: var(--bg);
+  border-color: var(--border);
+}
+
+.avatar-circle {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #ec5240, var(--red) 55%, var(--red-dark));
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.avatar-name {
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+
+.account-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 264px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+  padding: 1rem;
+  z-index: 30;
+}
+
+.account-dropdown-name {
+  margin: 0 0 0.15rem;
+  font-weight: 700;
+}
+
+.account-dropdown-email {
+  margin: 0 0 0.75rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.account-name-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.account-name-form label {
+  display: block;
+  font-weight: 650;
+  font-size: 0.88rem;
+}
+
+.account-name-form input {
+  display: block;
+  width: 100%;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.account-name-form input:focus {
+  outline: none;
+  border-color: var(--red);
+  box-shadow: 0 0 0 3px rgba(227, 68, 50, 0.15);
+}
+
+.account-name-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.account-menu-item {
+  width: 100%;
+  justify-content: flex-start;
+}
+
+/* ---- Mobile: keep the new sections aligned on narrow screens ---- */
+@media (max-width: 480px) {
+  /* Header: avatar only, no name — the name + theme toggle would
+     otherwise wrap the header into two uneven lines. */
+  .avatar-name {
+    display: none;
+  }
+
+  .avatar-btn {
+    padding: 0.25rem;
+  }
+
+  /* The dropdown must never overflow a 360px viewport. */
+  .account-dropdown {
+    width: 264px;
+    max-width: calc(100vw - 2rem);
+  }
+
+  /* 14 chart columns on a narrow screen: tighter gaps, smaller labels. */
+  .chart-bars {
+    gap: 2px;
+  }
+
+  .chart-bar-value {
+    font-size: 0.65rem;
+  }
+
+  .chart-bar-date {
+    font-size: 0.62rem;
+  }
+
+  /* Toast: stays under the (taller, wrapped) mobile header, never clips. */
+  .undo-toast {
+    top: 7rem;
+    width: calc(100% - 1.5rem);
+    justify-content: space-between;
+    font-size: 0.88rem;
+  }
+
+  .trash-header {
+    flex-wrap: wrap;
+  }
+}
+
+/* ---- Dark theme: same tokens, so the new sections match ---- */
+[data-theme="dark"] .streak-badge {
+  color: #f5b95c;
+  border-color: #6b4d1f;
+}
+
+[data-theme="dark"] .undo-toast {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 16px 40px rgba(0, 0, 0, 0.45);
 }

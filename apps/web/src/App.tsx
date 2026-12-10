@@ -1,27 +1,38 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   clearAuth,
   createTask,
   deleteTask,
   enterDemo,
   fetchTasks,
+  fetchTaskStats,
+  fetchTrash,
+  purgeTask,
   readAuth,
+  restoreTask,
   saveAuth,
   seedExampleTasks,
+  updateDisplayName,
   updateTask,
   type SavedAuth,
 } from "./api";
+import { AccountMenu } from "./components/AccountMenu";
 import { AuthForm } from "./components/AuthForm";
+import { CompletedView } from "./components/CompletedView";
+import { FocusTimer } from "./components/FocusTimer";
 import { NextTaskCard } from "./components/NextTaskCard";
+import { ProductivityChart } from "./components/ProductivityChart";
 import { StatsBar } from "./components/StatsBar";
 import { TaskForm } from "./components/TaskForm";
 import { TaskList, type TaskEditInput } from "./components/TaskList";
+import { TrashView } from "./components/TrashView";
 import { filterByDateView, todayString, type DateView } from "./dueDates";
+import { readFocusCounts } from "./focusTimer";
 import { pickNextTask } from "./nextTask";
 import { sortTasks, type SortOrder } from "./sortTasks";
 import { computeStats } from "./stats";
 import { useTheme } from "./theme";
-import type { RepeatRule, Task, TaskPriority, TaskStatus } from "./types";
+import type { ProductivityStats, RepeatRule, Task, TaskPriority, TaskStatus } from "./types";
 
 const DEMO_EMAIL = "demo@fullstack-tasks.app";
 
@@ -55,6 +66,20 @@ export function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [demoBusy, setDemoBusy] = useState(false);
+  const [focusTask, setFocusTask] = useState<Task | null>(null);
+  const [focusCounts, setFocusCounts] = useState<Record<number, number>>(() =>
+    readFocusCounts(),
+  );
+  const [productivity, setProductivity] = useState<ProductivityStats | null>(null);
+  // Undo for deletes: the ids of the deleted roots are kept for 5 seconds
+  // so the toast can bring them back from the trash. "Clear completed"
+  // uses the same mechanism.
+  const [undo, setUndo] = useState<{ rootIds: number[]; label: string } | null>(null);
+  const undoTimerRef = useRef<number | null>(null);
+  const [confirmingClear, setConfirmingClear] = useState(false);
+  const [showTrash, setShowTrash] = useState(false);
+  const [trashTasks, setTrashTasks] = useState<Task[]>([]);
+  const [trashLoading, setTrashLoading] = useState(false);
 
   const isDemo = auth?.email === DEMO_EMAIL;
   const today = todayString();
@@ -75,6 +100,12 @@ export function App() {
       // in the browser, so subtasks always stay next to their parent.
       const data = await fetchTasks();
       setTasks(data);
+      // The chart is a bonus: if its fetch fails, the list still works.
+      try {
+        setProductivity(await fetchTaskStats());
+      } catch {
+        setProductivity(null);
+      }
     } catch (err) {
       if (isAuthError(err)) {
         clearAuth();
@@ -109,12 +140,26 @@ export function App() {
   }, [tasks, statusFilter, priorityFilter, debouncedSearch, dateView, sortOrder, today]);
 
   const doneCount = tasks.filter((t) => t.status === "done").length;
+  const openCount = tasks.length - doneCount;
+
+  // Browser tab title: "(3) fullstack-tasks" so the open-task count is
+  // visible even when the tab is in the background. The focus timer
+  // temporarily replaces it with the countdown while it runs.
+  const baseTitle = auth
+    ? openCount > 0
+      ? `(${openCount}) fullstack-tasks`
+      : "fullstack-tasks"
+    : "fullstack-tasks";
+  useEffect(() => {
+    document.title = baseTitle;
+  }, [baseTitle]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
-  // Keyboard shortcuts: n = new task, / = search, d = dark mode.
+  // Keyboard shortcuts: n = new task, / = search, d = dark mode,
+  // f = focus on the suggested next task.
   // They do nothing while typing in a field, so they never hijack input.
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent): void {
@@ -130,15 +175,19 @@ export function App() {
       } else if (event.key === "d") {
         event.preventDefault();
         toggleTheme();
+      } else if (event.key === "f") {
+        event.preventDefault();
+        const next = pickNextTask(tasks);
+        if (next) setFocusTask(next.task);
       }
     }
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [auth, toggleTheme]);
+  }, [auth, toggleTheme, tasks]);
 
-  function handleAuth(email: string, token: string) {
-    saveAuth(token, email);
-    setAuth({ token, email });
+  function handleAuth(email: string, token: string, displayName: string | null) {
+    saveAuth(token, email, displayName);
+    setAuth({ token, email, displayName });
   }
 
   async function handleDemo() {
@@ -146,7 +195,7 @@ export function App() {
     setDemoBusy(true);
     try {
       const result = await enterDemo();
-      handleAuth(result.user.email, result.token);
+      handleAuth(result.user.email, result.token, result.user.displayName);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not open the demo.");
     } finally {
@@ -158,7 +207,16 @@ export function App() {
     clearAuth();
     setAuth(null);
     setTasks([]);
+    setProductivity(null);
+    setUndo(null);
     setError("");
+  }
+
+  async function handleSaveDisplayName(displayName: string) {
+    const user = await updateDisplayName(displayName);
+    if (!auth) return;
+    saveAuth(auth.token, auth.email, user.displayName);
+    setAuth({ token: auth.token, email: auth.email, displayName: user.displayName });
   }
 
   async function handleCreate(input: {
@@ -195,9 +253,34 @@ export function App() {
     }
   }
 
+  function showUndo(rootIds: number[], label: string): void {
+    if (undoTimerRef.current !== null) window.clearTimeout(undoTimerRef.current);
+    setUndo({ rootIds, label });
+    undoTimerRef.current = window.setTimeout(() => setUndo(null), 5000);
+  }
+
+  async function handleUndo(): Promise<void> {
+    if (!undo) return;
+    if (undoTimerRef.current !== null) {
+      window.clearTimeout(undoTimerRef.current);
+      undoTimerRef.current = null;
+    }
+    const rootIds = undo.rootIds;
+    setUndo(null);
+    try {
+      // Restore brings the task (and its subtasks) back from the trash,
+      // with the same ids — nothing is re-created, nothing is lost.
+      await Promise.all(rootIds.map((id) => restoreTask(id)));
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not undo the delete.");
+    }
+  }
+
   async function handleDelete(task: Task) {
     try {
       await deleteTask(task.id);
+      showUndo([task.id], `Deleted "${task.title}".`);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not delete the task.");
@@ -237,9 +320,30 @@ export function App() {
   }
 
   async function handleClearCompleted() {
+    if (!confirmingClear) {
+      setConfirmingClear(true);
+      return;
+    }
+    setConfirmingClear(false);
+    // Deleting a done parent also deletes its subtasks, so only delete
+    // each done root once; the undo restores those roots (with subtasks).
+    const doneParents = tasks.filter((t) => t.status === "done" && t.parentId === null);
+    const doneParentIds = new Set(doneParents.map((t) => t.id));
+    const deletedCount = tasks.filter(
+      (t) =>
+        t.status === "done" ||
+        (t.parentId !== null && doneParentIds.has(t.parentId)),
+    ).length;
+    const toDelete = tasks.filter(
+      (t) =>
+        t.status === "done" &&
+        (t.parentId === null || !doneParentIds.has(t.parentId)),
+    );
     try {
-      await Promise.all(
-        tasks.filter((t) => t.status === "done").map((t) => deleteTask(t.id)),
+      await Promise.all(toDelete.map((t) => deleteTask(t.id)));
+      showUndo(
+        toDelete.map((t) => t.id),
+        `Cleared ${deletedCount} completed ${deletedCount === 1 ? "task" : "tasks"}.`,
       );
       await load();
     } catch (err) {
@@ -262,6 +366,76 @@ export function App() {
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not update the task.");
+    }
+  }
+
+  function handleClearFilters() {
+    setStatusFilter("");
+    setPriorityFilter("");
+    setSearch("");
+    setDebouncedSearch("");
+    setDateView("all");
+  }
+
+  function handleStartFocus(task: Task) {
+    setFocusTask(task);
+  }
+
+  function handleFocusSessionRecorded(taskId: number, count: number) {
+    setFocusCounts((current) => ({ ...current, [taskId]: count }));
+  }
+
+  async function handleFocusMarkDone(taskId: number) {
+    setFocusTask(null);
+    try {
+      await updateTask(taskId, { status: "done" });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update the task.");
+    }
+  }
+
+  async function loadTrash() {
+    setTrashLoading(true);
+    try {
+      setTrashTasks(await fetchTrash());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load the trash.");
+    } finally {
+      setTrashLoading(false);
+    }
+  }
+
+  function handleShowTrash() {
+    setShowTrash(true);
+    void loadTrash();
+  }
+
+  async function handleRestore(task: Task) {
+    try {
+      await restoreTask(task.id);
+      await loadTrash();
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not restore the task.");
+    }
+  }
+
+  async function handlePurge(task: Task) {
+    try {
+      await purgeTask(task.id);
+      await loadTrash();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete the task.");
+    }
+  }
+
+  async function handleEmptyTrash() {
+    try {
+      await Promise.all(trashTasks.map((t) => purgeTask(t.id)));
+      await loadTrash();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not empty the trash.");
     }
   }
 
@@ -329,12 +503,12 @@ export function App() {
               )}
             </button>
             {auth ? (
-              <>
-                <span className="app-header-email">{auth.email}</span>
-                <button type="button" className="btn btn-secondary" onClick={handleLogout}>
-                  Log out
-                </button>
-              </>
+              <AccountMenu
+                email={auth.email}
+                displayName={auth.displayName}
+                onSaveDisplayName={handleSaveDisplayName}
+                onLogout={handleLogout}
+              />
             ) : null}
           </div>
         </div>
@@ -402,12 +576,34 @@ export function App() {
             {!loading && !error ? (
               <>
                 <StatsBar stats={stats} />
-                <NextTaskCard next={nextTask} onStart={handleStartNext} onMarkDone={handleMarkDoneNext} />
+                <NextTaskCard
+                  next={nextTask}
+                  onStart={handleStartNext}
+                  onMarkDone={handleMarkDoneNext}
+                  onFocus={handleStartFocus}
+                />
+                <ProductivityChart stats={productivity} />
               </>
             ) : null}
 
-            <section className="card">
-              <h2>Tasks</h2>
+            {showTrash ? (
+              <section className="card">
+                <h2>Trash</h2>
+                {trashLoading ? (
+                  <p>Loading trash…</p>
+                ) : (
+                  <TrashView
+                    tasks={trashTasks}
+                    onRestore={handleRestore}
+                    onPurge={handlePurge}
+                    onEmptyTrash={handleEmptyTrash}
+                    onBack={() => setShowTrash(false)}
+                  />
+                )}
+              </section>
+            ) : (
+              <section className="card">
+                <h2>Tasks</h2>
               <div
                 className="date-views"
                 role="group"
@@ -475,13 +671,16 @@ export function App() {
                 </div>
               </div>
 
-              {doneCount > 0 ? (
-                <div className="list-actions">
+              <div className="list-actions">
+                {doneCount > 0 ? (
                   <button type="button" className="btn btn-secondary" onClick={handleClearCompleted}>
-                    Clear completed ({doneCount})
+                    {confirmingClear ? "Click again to clear" : `Clear completed (${doneCount})`}
                   </button>
-                </div>
-              ) : null}
+                ) : null}
+                <button type="button" className="btn btn-ghost" onClick={handleShowTrash}>
+                  Trash
+                </button>
+              </div>
 
               {error ? (
                 <p role="alert" className="error">
@@ -493,15 +692,31 @@ export function App() {
               ) : (
                 <TaskList
                   tasks={visibleTasks}
+                  hasTasks={tasks.length > 0}
                   onToggleDone={handleToggleDone}
                   onStatusChange={handleStatusChange}
                   onDelete={handleDelete}
                   onEdit={handleEdit}
                   onAddSubtask={handleAddSubtask}
                   onLoadExamples={handleLoadExamples}
+                  onClearFilters={handleClearFilters}
+                  onFocus={handleStartFocus}
+                  focusCounts={focusCounts}
                 />
               )}
-            </section>
+              </section>
+            )}
+
+            {doneCount > 0 ? (
+              <section className="card">
+                <h2>Completed</h2>
+                <CompletedView
+                  tasks={tasks.filter((t) => t.status === "done")}
+                  onToggleDone={handleToggleDone}
+                  onDelete={handleDelete}
+                />
+              </section>
+            ) : null}
           </>
         )}
       </main>
@@ -510,10 +725,27 @@ export function App() {
         {auth ? (
           <p className="shortcuts-hint">
             Shortcuts: <kbd>N</kbd> new task · <kbd>/</kbd> search · <kbd>D</kbd> dark mode ·{" "}
-            <kbd>Esc</kbd> cancel editing
+            <kbd>F</kbd> focus next task · <kbd>Esc</kbd> cancel editing
           </p>
         ) : null}
       </footer>
+      {auth && focusTask ? (
+        <FocusTimer
+          task={focusTask}
+          baseTitle={baseTitle}
+          onClose={() => setFocusTask(null)}
+          onMarkDone={handleFocusMarkDone}
+          onSessionRecorded={handleFocusSessionRecorded}
+        />
+      ) : null}
+      {auth && undo ? (
+        <div className="undo-toast" role="status">
+          <span>{undo.label}</span>
+          <button type="button" className="btn btn-primary btn-small" onClick={handleUndo}>
+            Undo
+          </button>
+        </div>
+      ) : null}
     </>
   );
 }
