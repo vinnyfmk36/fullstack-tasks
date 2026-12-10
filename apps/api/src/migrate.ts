@@ -1,5 +1,5 @@
 import { Pool } from "pg";
-import { applyMigration } from "./migration.js";
+import { MIGRATIONS, applyMigrations } from "./migration.js";
 
 async function main(): Promise<void> {
   const url = process.env.DATABASE_URL;
@@ -9,8 +9,8 @@ async function main(): Promise<void> {
   }
   const pool = new Pool({ connectionString: url });
   try {
-    await applyMigration(pool);
-    console.log("Migration 001_create_tasks applied.");
+    await applyMigrations(pool);
+    console.log(`Migrations applied: ${MIGRATIONS.map((m) => m.name).join(", ")}.`);
   } finally {
     await pool.end();
   }
