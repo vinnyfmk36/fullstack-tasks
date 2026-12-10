@@ -80,7 +80,7 @@ Endpoints: `GET /health`, `POST /api/auth/register`, `POST /api/auth/login`, `GE
 
 ## Live demo
 
-The frontend is live at https://fullstack-tasks-lilac.vercel.app/ — it opens on the login screen. The API is not deployed yet, so login and tasks do not work there until the backend is up and the frontend points at it. The deploy path is: API plus Postgres on Render, Railway or Fly, and the frontend on Vercel or Netlify, with `DATABASE_URL` and `JWT_SECRET` set on the host. Until then, run it locally with the quick start above.
+The app is live at https://fullstack-tasks-lilac.vercel.app/ — create an account, log in, and your tasks are saved per user. The frontend runs on Vercel and the API plus Postgres run on Render (https://fullstack-tasks-api.onrender.com, `/health` returns `{"status":"ok"}`). Note: the Render free plan sleeps after inactivity, so the first request after a while can take up to a minute to wake up.
 
 ## Architecture
 
@@ -157,7 +157,7 @@ The frontend talks to the API over HTTP and nothing else. Every tasks request ca
 
 ## Roadmap
 
-- Live demo link, once the API and web app are deployed (see the Live demo section)
+- Live demo link — done, the app is fully live (frontend on Vercel, API + Postgres on Render)
 - Due dates and task ordering
 - Run the web app in Docker too, with `docker compose up` starting everything
 
