@@ -174,7 +174,44 @@ export function App() {
       </header>
       <main className="app">
         {!auth ? (
-          <AuthForm onAuth={handleAuth} />
+          <div className="auth-layout">
+            <div className="auth-hero">
+              <span className="logo-mark" aria-hidden="true">
+                <svg width="30" height="30" viewBox="0 0 20 20" fill="none">
+                  <path
+                    d="M4 10.5l4 4 8-9"
+                    stroke="#ffffff"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </span>
+              <h2>Get things done, one task at a time.</h2>
+              <p>A small task manager with priorities and a next-task pick, built to learn the stack properly.</p>
+              <div className="auth-features">
+                <span className="auth-feature">
+                  <svg width="14" height="14" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <path d="M4 10.5l4 4 8-9" stroke="#e34432" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                  Private accounts
+                </span>
+                <span className="auth-feature">
+                  <svg width="14" height="14" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <path d="M4 10.5l4 4 8-9" stroke="#e34432" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                  Smart priorities
+                </span>
+                <span className="auth-feature">
+                  <svg width="14" height="14" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <path d="M4 10.5l4 4 8-9" stroke="#e34432" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                  Next-task pick
+                </span>
+              </div>
+            </div>
+            <AuthForm onAuth={handleAuth} />
+          </div>
         ) : (
           <>
             <section className="card">
@@ -245,6 +282,9 @@ export function App() {
           </>
         )}
       </main>
+      <footer className="app-footer">
+        <p>fullstack-tasks — React, Node &amp; PostgreSQL. Your tasks are private to your account.</p>
+      </footer>
     </>
   );
 }
